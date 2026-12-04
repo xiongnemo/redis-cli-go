@@ -144,7 +144,7 @@ func (c *CLI) main(argv []string) int {
 	cfg.cmc.pipeline = clusterManagerMigratePipeline
 	cfg.cmc.threshold = clusterManagerRebalanceThreshold
 	cfg.topSizes = 10
-	cfg.vsetRecallCount = 10
+	cfg.vsetRecallCount = 100
 	cfg.vsetRecallEF = 500
 	cfg.vsetRecallEle = 1
 

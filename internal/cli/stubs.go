@@ -16,8 +16,4 @@ func (c *CLI) notYet(what string) {
 
 type clusterManagerCommandProc func(argv []string) int
 
-func (c *CLI) latencyMode()                                  { c.notYet("--latency") }
-func (c *CLI) latencyDistMode()                              { c.notYet("--latency-dist") }
-func (c *CLI) vsetRecallMode()                               { c.notYet("--vset-recall") }
 func (c *CLI) keyStats(samples uint, cursor uint64, top int) { c.notYet("--keystats") }
-func (c *CLI) testHintSuite(file string)                     { c.notYet("--test_hint_file") }

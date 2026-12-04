@@ -94,6 +94,9 @@ func (h *harness) startNodes(p place, n int, extra []string) ([]*server, error) 
 			"--cluster-port", strconv.Itoa(port + busOffset),
 			"--cluster-config-file", filepath.Join(dir, "nodes.conf"),
 			"--cluster-node-timeout", "2000",
+			// 8.12 refuses a cluster bus without TLS unless told it is
+			// reachable by trusted hosts only.
+			"--cluster-bus-port-protected-mode", "no",
 		}, extra...)
 		s, err := startServer(h.server, dir, port, p.sock+"."+strconv.Itoa(k+1), args)
 		if err != nil {
