@@ -31,11 +31,5 @@ func (c *CLI) slaveMode(sendSync bool)                              { c.notYet("
 func (c *CLI) sendRdbOnly()                                         {}
 func (c *CLI) getRDB(node any)                                      { c.notYet("--rdb") }
 func (c *CLI) pipeMode()                                            { c.notYet("--pipe") }
-func (c *CLI) findBigKeys(memkeys bool, samples uint)               { c.notYet("--bigkeys") }
 func (c *CLI) keyStats(samples uint, cursor uint64, top int)        { c.notYet("--keystats") }
-func (c *CLI) findHotKeys()                                         { c.notYet("--hotkeys") }
-func (c *CLI) statMode()                                            { c.notYet("--stat") }
-func (c *CLI) scanMode()                                            { c.notYet("--scan") }
-func (c *CLI) lruTestMode()                                         { c.notYet("--lru-test") }
-func (c *CLI) intrinsicLatencyMode()                                { c.notYet("--intrinsic-latency") }
 func (c *CLI) testHintSuite(file string)                            { c.notYet("--test_hint_file") }

@@ -7,8 +7,10 @@ import (
 	"os/signal"
 	"runtime"
 	"sync"
+	"syscall"
 
 	"github.com/xiongnemo/redis-cli-go/internal/hiredis"
+	"github.com/xiongnemo/redis-cli-go/internal/libc"
 	"github.com/xiongnemo/redis-cli-go/internal/linenoise"
 	"github.com/xiongnemo/redis-cli-go/internal/term"
 )
@@ -316,7 +318,8 @@ func (c *CLI) testHint(input string) {
 	c.cliInitHelp()
 	hint, ok := c.getHintForInput(input)
 	if !ok {
-		hint = "(null)"
+		// printf("%s\n", NULL) is puts(NULL) once compiled: a crash.
+		libc.DieOfSignal(syscall.SIGSEGV)
 	}
 	c.printf("%s\n", hint)
 	c.exit(0)

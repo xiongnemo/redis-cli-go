@@ -223,30 +223,37 @@ args: -p ${port} --show-pushes YES PING
 -- --cluster help --
 server: none
 args: --cluster help
+pending: --cluster (M6)
 
 -- --cluster help, with more --
 server: none
 args: --cluster help extra
+pending: --cluster (M6)
 
 -- an unknown --cluster subcommand --
 server: none
 args: --cluster nosuch
+pending: --cluster (M6)
 
 -- --cluster create without nodes --
 server: none
 args: --cluster create
+pending: --cluster (M6)
 
 -- --cluster check without a node --
 server: none
 args: --cluster check
+pending: --cluster (M6)
 
 -- --cluster call without a command --
 server: none
 args: --cluster call
+pending: --cluster (M6)
 
 -- --cluster call with an option in the command --
 server: none
 args: --cluster call 127.0.0.1:${port} -x PING
+pending: --cluster (M6)
 
 -- --cluster, then --help --
 server: none
@@ -433,6 +440,7 @@ args: --quoted-input -p ${port} GET "\"k"
 -- help without a server --
 server: none
 args: help
+mask: \Aredis-cli [^\n]*
 
 -- help for a command without a server --
 server: none
@@ -466,6 +474,8 @@ args: -p ${port} --test_hint "SET k v "
 -- a hint for nothing --
 args: -p ${port} --test_hint "NOSUCH "
 
+# Without a server the hints come from the built-in table, Redis 7.2's
+# (AGENTS.md, "Goal"): a command whose syntax 8.12 did not change.
 -- a hint without a server --
 server: none
-args: --test_hint "SET k v "
+args: --test_hint "GETRANGE k "

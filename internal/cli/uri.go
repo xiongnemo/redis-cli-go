@@ -92,8 +92,11 @@ func (c *CLI) parseRedisURI(uri string) {
 	if at := strings.IndexByte(uri[curr:], '@'); at >= 0 {
 		userinfo := curr + at
 		if colon := strings.IndexByte(uri[curr:], ':'); colon >= 0 && curr+colon < userinfo {
-			u := c.percentDecode(uri, curr, curr+colon)
-			ci.user = &u
+			// An empty user is no user: "redis://:pass@" authenticates
+			// with the password alone.
+			if u := c.percentDecode(uri, curr, curr+colon); u != "" {
+				ci.user = &u
+			}
 			curr = curr + colon + 1
 		}
 		p := c.percentDecode(uri, curr, userinfo)
