@@ -58,10 +58,16 @@ jobs:
 
   # AGENTS.md, "Testing": every case in internal/conformance/testdata run by
   # Redis's own redis-cli and by redis-cli-go, against the same server, and
-  # compared. Release builds only follow commits this passed.
+  # compared; on macOS, the cases with a terminal (Case.RunsOn). Release
+  # builds only follow commits this passed.
   conformance:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: conformance (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -85,7 +91,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: conformance-report
+          name: conformance-report-${{ runner.os }}
           path: ${{ runner.temp }}/conformance
           if-no-files-found: ignore
           retention-days: 7

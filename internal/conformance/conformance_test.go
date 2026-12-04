@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +32,9 @@ func TestConformance(t *testing.T) {
 	t.Run("case", func(t *testing.T) {
 		for i, c := range cases {
 			t.Run(c.File+"/"+c.Name, func(t *testing.T) {
+				if !c.RunsOn(runtime.GOOS) {
+					t.Skipf("%s: not a case for %s", c.Where(), runtime.GOOS)
+				}
 				t.Parallel()
 				o, msg := h.check(i, c, self, reportDir)
 				tally.add(c.File, o)

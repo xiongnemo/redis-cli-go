@@ -10,7 +10,7 @@ runs:
       shell: bash
       run: |
         version=$(bash scripts/redis-ref.sh --version)
-        script=$(sha256sum scripts/redis-ref.sh | cut -c1-16)
+        script=$(shasum -a 256 scripts/redis-ref.sh | cut -c1-16)
         echo "key=redis-ref-$version-$RUNNER_OS-$RUNNER_ARCH-$script" >>"$GITHUB_OUTPUT"
     # Restore and save apart: actions/cache saves only if the whole job
     # succeeds, and the build is worth keeping whatever the cases do.

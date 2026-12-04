@@ -60,6 +60,13 @@
 //	file: .rediscli_history    a file in $HOME compared too; repeatable
 //	pending: reason            not written yet: a difference is reported, not
 //	                           failed, and a match fails, so the marker goes
+//	tls: yes                   the server speaks TLS only, with certificates
+//	                           the harness made: ${cacert}, and ${cert} and
+//	                           ${key} for the client ("auth" has the server
+//	                           ask for them); ${tlsdir} is their directory
+//	linux: reason              run on Linux only. macOS runs the cases with
+//	                           a terminal, and not of clusters (Case.RunsOn),
+//	                           but for these
 //
 // args, setup and server are words split at spaces. A word in double quotes
 // is a Go string literal ("" is an empty word, escapes like \n and \x00

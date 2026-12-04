@@ -49,6 +49,18 @@ type Case struct {
 	Timeout      time.Duration
 	Files        []string
 	Pending      string
+	// LinuxOnly says why the case runs on Linux only (RunsOn).
+	LinuxOnly string
+}
+
+// RunsOn reports whether the case runs on goos. Linux runs every case;
+// macOS, the cases about the terminal (AGENTS.md, "Testing"), but not
+// those of clusters, or the ones whose words are glibc's or Linux's.
+func (c *Case) RunsOn(goos string) bool {
+	if goos == "linux" {
+		return true
+	}
+	return c.TTY.Any() && c.Nodes == 0 && c.LinuxOnly == ""
 }
 
 // TTY says which of stdin, stdout and stderr are the terminal.
@@ -271,6 +283,11 @@ func (c *Case) set(key, value string) error {
 			return fmt.Errorf("say what is missing")
 		}
 		c.Pending = value
+	case "linux":
+		if value == "" {
+			return fmt.Errorf("say why the case is for Linux only")
+		}
+		c.LinuxOnly = value
 	default:
 		return fmt.Errorf("not a directive (doc.go lists them)")
 	}

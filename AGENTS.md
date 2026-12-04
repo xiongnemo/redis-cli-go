@@ -84,6 +84,9 @@ useful, never from a later Redis.
   identical. `scripts/redis-ref.sh` builds the reference (the pinned release's
   redis-cli and redis-server) in CI. The cases are in
   `internal/conformance/testdata`; doc.go there describes their format.
+- Linux runs every case. macOS, whose terminal and termios differ, runs the
+  cases with a terminal, against a reference built there; a case whose words
+  are glibc's or Linux's (see "Goal") is marked `linux:` with the reason.
 - Every change of behaviour comes with its cases. A case for what is not
   written yet is marked `pending`. CI fails when a pending case matches, so
   `pending` always means "not done yet".

@@ -28,18 +28,29 @@ say() { echo "$(date -u +%H:%M:%S) $*"; }
 
 say "downloading redis-$version"
 curl -fsSL --retry 3 --connect-timeout 20 -o "$work/redis.tar.gz" "https://download.redis.io/releases/redis-$version.tar.gz"
-echo "$sha256  $work/redis.tar.gz" | sha256sum --check --quiet
+echo "$sha256  $work/redis.tar.gz" | shasum -a 256 -c - >/dev/null
 tar -xzf "$work/redis.tar.gz" -C "$work"
 
-if ! [ -e /usr/include/openssl/ssl.h ]; then
-  say "installing libssl-dev"
-  sudo apt-get update -q
-  sudo apt-get install -yq libssl-dev
-fi
+# Linux (Ubuntu) and macOS, whose OpenSSL is Homebrew's.
+make_args=(BUILD_TLS=yes)
+case "$(uname -s)" in
+Darwin)
+  jobs=$(sysctl -n hw.ncpu)
+  make_args+=("OPENSSL_PREFIX=$(brew --prefix openssl@3)")
+  ;;
+*)
+  jobs=$(nproc)
+  if ! [ -e /usr/include/openssl/ssl.h ]; then
+    say "installing libssl-dev"
+    sudo apt-get update -q
+    sudo apt-get install -yq libssl-dev
+  fi
+  ;;
+esac
 # Only the two programs, in src: the top-level make also builds the modules
 # (most of ten minutes), which the servers the cases run never load.
-say "building with $(nproc) jobs"
-if ! make -C "$work/redis-$version/src" -j"$(nproc)" BUILD_TLS=yes redis-server redis-cli >"$work/build.log" 2>&1; then
+say "building with $jobs jobs"
+if ! make -C "$work/redis-$version/src" -j"$jobs" "${make_args[@]}" redis-server redis-cli >"$work/build.log" 2>&1; then
   tail -n 100 "$work/build.log"
   exit 1
 fi
