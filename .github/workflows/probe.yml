@@ -13,6 +13,16 @@ name: probe
 # a line's end. For a terminal, use script(1):
 #
 #   printf 'PING\r' | script -qec 'redis-cli' /dev/null
+#
+# - The log is not byte-exact: GitHub masks what looks like a credential
+#   (redis://user:password@ shows as ***). The artifact's output file is.
+# - Some invocations never end (--tls against this plain server waits for a
+#   handshake forever), and hold the job until its timeout: run each command
+#   under timeout(1), as in
+#
+#     t() { printf '### %s\n' "$*"; timeout 10 "$@" >o 2>e </dev/null; s=$?
+#           echo '--- stdout'; cat o; echo '--- stderr'; cat e; echo "--- exit $s"; }
+#     t redis-cli -p 99999 PING
 
 on:
   workflow_dispatch:
