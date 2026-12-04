@@ -50,23 +50,34 @@ func (t *terminal) record() {
 	}
 }
 
-// settle waits until the terminal has printed nothing for settleTime. It
-// reports false if the program exited first.
+// settle waits until the terminal has printed nothing for settleTime and,
+// for up to rawWait more, until it is raw, as at the prompt: a command can
+// take longer than settleTime to answer on a busy machine, and keys typed
+// meanwhile would be echoed and read as one line. A program that waits in
+// canonical mode, reading a line or running MONITOR, only costs the wait.
+// It reports false if the program exited first.
 func (t *terminal) settle(exited <-chan struct{}) bool {
+	start := time.Now()
 	for {
 		t.mu.Lock()
 		idle := time.Since(t.last)
 		t.mu.Unlock()
-		if idle >= settleTime {
-			return true
+		wait := settleTime - idle
+		if wait <= 0 {
+			if !canonical(t.master) || time.Since(start) >= settleTime+rawWait {
+				return true
+			}
+			wait = 20 * time.Millisecond
 		}
 		select {
 		case <-exited:
 			return false
-		case <-time.After(settleTime - idle):
+		case <-time.After(wait):
 		}
 	}
 }
+
+const rawWait = 1500 * time.Millisecond
 
 // drain waits for the last output after the program exited, then closes the
 // terminal and returns everything printed.

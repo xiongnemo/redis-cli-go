@@ -149,6 +149,43 @@ func (h *Histogram) Max() int64 {
 	return h.HighestEquivalent(h.maxValue)
 }
 
+// Min is hdr_min: 0 if a 0 was recorded, else the lowest equivalent of the
+// smallest value.
+func (h *Histogram) Min() int64 {
+	if h.counts[0] > 0 {
+		return 0
+	}
+	if h.minValue == math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return h.lowestEquivalent(h.minValue)
+}
+
+// ValueAtPercentile is hdr_value_at_percentile: the highest equivalent of
+// the value the percentile's count reaches, the lowest at percentile 0.
+func (h *Histogram) ValueAtPercentile(percentile float64) int64 {
+	requested := percentile
+	if requested > 100 {
+		requested = 100
+	}
+	countAt := int64(requested/100*float64(h.totalCount) + 0.5)
+	if countAt < 1 {
+		countAt = 1
+	}
+	var v, toIdx int64
+	for i, n := range h.counts {
+		toIdx += n
+		if toIdx >= countAt {
+			v = h.valueAtIndex(i)
+			break
+		}
+	}
+	if percentile == 0 {
+		return h.lowestEquivalent(v)
+	}
+	return h.HighestEquivalent(v)
+}
+
 // Mean is hdr_mean, with each value counted as its bucket's median.
 func (h *Histogram) Mean() float64 {
 	if h.totalCount == 0 {

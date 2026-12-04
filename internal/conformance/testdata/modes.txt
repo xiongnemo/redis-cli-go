@@ -357,6 +357,40 @@ setup: VADD vs VALUES 3 0.2 0.1 0.3 e2
 args: -p ${port} --vset-recall vs
 timeout: 1s
 mask: (Queries: \d+ \| Avg recall: [\d.]+%\n)+
+mask: Total queries: +\d+
+
+-- vset recall, its options --
+setup: VADD vs VALUES 2 1 0 a
+setup: VADD vs VALUES 2 0 1 b
+setup: VADD vs VALUES 2 0.5 0.25 c
+args: -p ${port} --vset-recall vs --vset-recall-ele 3 --vset-recall-count 3 --vset-recall-ef 50
+timeout: 1s
+mask: (Queries: \d+ \| Avg recall: [\d.]+%\n)+
+mask: Total queries: +\d+
+
+-- vset recall, options of 0 --
+setup: VADD vs VALUES 2 1 0 a
+args: -p ${port} --vset-recall vs --vset-recall-ele 0 --vset-recall-count 0
+timeout: 1s
+mask: (Queries: \d+ \| Avg recall: [\d.]+%\n)+
+mask: Total queries: +\d+
+
+-- vset recall in RESP3 --
+setup: VADD vs VALUES 2 1 0 a
+setup: VADD vs VALUES 2 0 1 b
+args: -3 -p ${port} --vset-recall vs
+timeout: 1s
+mask: (Queries: \d+ \| Avg recall: [\d.]+%\n)+
+mask: Total queries: +\d+
+
+-- vset recall to a terminal --
+tty: stdout
+setup: VADD vs VALUES 2 1 0 a
+setup: VADD vs VALUES 2 0 1 b
+args: -p ${port} --vset-recall vs
+timeout: 1s
+mask: (\x1b\[0G\x1b\[2KQueries: \d+ \| Avg recall: [\d.]+%)+
+mask: Total queries: +\d+
 
 -- vset recall of a missing key --
 args: -p ${port} --vset-recall nokey

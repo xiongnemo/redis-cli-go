@@ -15,3 +15,5 @@ func openPTY(cols, rows uint16) (master, slave *os.File, err error) {
 }
 
 func ttyAttr(ctty int) *syscall.SysProcAttr { return nil }
+
+func canonical(master *os.File) bool { return false }

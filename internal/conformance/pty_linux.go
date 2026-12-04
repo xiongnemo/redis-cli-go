@@ -42,6 +42,22 @@ func openPTY(cols, rows uint16) (master, slave *os.File, err error) {
 	return os.NewFile(uintptr(m), "/dev/ptmx"), os.NewFile(uintptr(s), name), nil
 }
 
+// canonical reports whether the terminal of master is in canonical mode:
+// not at linenoise's prompt, which is raw, but running a command, or not yet
+// started.
+func canonical(master *os.File) bool {
+	rc, err := master.SyscallConn() // not Fd, which would make it blocking
+	if err != nil {
+		return false
+	}
+	canon := false
+	_ = rc.Control(func(fd uintptr) {
+		t, err := unix.IoctlGetTermios(int(fd), unix.TCGETS)
+		canon = err == nil && t.Lflag&unix.ICANON != 0
+	})
+	return canon
+}
+
 // ttyAttr makes the child a session leader with the terminal, which is its
 // descriptor ctty, as its controlling terminal: as a shell would run it.
 func ttyAttr(ctty int) *syscall.SysProcAttr {
