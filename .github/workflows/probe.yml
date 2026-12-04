@@ -1,0 +1,66 @@
+name: probe
+
+# Shows what Redis's own redis-cli does, from a machine without Redis
+# (AGENTS.md, "Testing"):
+#
+#   gh workflow run probe.yml -f script='redis-cli --help'
+#   gh run view <id> --log          # or gh run download <id>, for the bytes
+#
+# The script runs in bash with the pinned redis-cli and redis-server, and a
+# redis-cli-go built from the same ref, on PATH, and a redis-server on
+# 127.0.0.1:6379 and /tmp/redis.sock (DEBUG allowed). Its output, stdout and
+# stderr together, is shown with cat -A: ^[ is ESC, ^M a carriage return, $
+# a line's end. For a terminal, use script(1):
+#
+#   printf 'PING\r' | script -qec 'redis-cli' /dev/null
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: bash to run
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: ./.github/actions/redis-ref
+      - name: redis-cli-go
+        run: go build -o "$RUNNER_TEMP/bin/redis-cli-go" ./cmd/redis-cli-go
+      - name: A server
+        run: |
+          "$REDIS_REF_DIR/redis-server" --daemonize yes --port 6379 --bind 127.0.0.1 \
+            --unixsocket /tmp/redis.sock --save "" --appendonly no \
+            --enable-debug-command local --logfile "$RUNNER_TEMP/redis-server.log"
+          for _ in $(seq 100); do
+            "$REDIS_REF_DIR/redis-cli" PING >/dev/null 2>&1 && exit 0
+            sleep 0.1
+          done
+          cat "$RUNNER_TEMP/redis-server.log"
+          exit 1
+      - name: Probe
+        env:
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          export PATH="$REDIS_REF_DIR:$RUNNER_TEMP/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/probe"
+          cd "$RUNNER_TEMP/probe"
+          printf '%s\n' "$SCRIPT" >script.sh
+          status=0
+          bash script.sh >output 2>&1 </dev/null || status=$?
+          cat -A output
+          echo "(exit $status)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe
+          path: ${{ runner.temp }}/probe
+          retention-days: 7

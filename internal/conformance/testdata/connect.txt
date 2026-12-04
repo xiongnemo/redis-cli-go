@@ -1,0 +1,21 @@
+# Connecting, and failing to.
+
+-- connection refused --
+server: none
+args: -p ${port} PING
+pending: command mode (M2)
+
+-- connection refused, to a terminal --
+server: none
+tty: stdout
+args: -p ${port} PING
+pending: command mode (M2)
+
+-- a Unix socket --
+args: -s ${sock} PING
+pending: command mode (M2)
+
+-- a Unix socket that is not there --
+server: none
+args: -s ${home}/nothing.sock PING
+pending: command mode (M2)

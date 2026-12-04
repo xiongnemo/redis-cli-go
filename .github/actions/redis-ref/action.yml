@@ -1,0 +1,33 @@
+name: Reference redis-cli
+description: >-
+  Redis's own redis-cli and redis-server, at the version AGENTS.md pins, built
+  by scripts/redis-ref.sh and cached. Sets REDIS_REF_DIR to their directory.
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: |
+        version=$(bash scripts/redis-ref.sh --version)
+        script=$(sha256sum scripts/redis-ref.sh | cut -c1-16)
+        echo "key=redis-ref-$version-$RUNNER_OS-$RUNNER_ARCH-$script" >>"$GITHUB_OUTPUT"
+    # Restore and save apart: actions/cache saves only if the whole job
+    # succeeds, and the build is worth keeping whatever the cases do.
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/redis-ref
+        key: ${{ steps.key.outputs.key }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash scripts/redis-ref.sh ~/redis-ref
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/redis-ref
+        key: ${{ steps.key.outputs.key }}
+    - shell: bash
+      run: |
+        ~/redis-ref/redis-cli -v
+        echo "REDIS_REF_DIR=$HOME/redis-ref" >>"$GITHUB_ENV"

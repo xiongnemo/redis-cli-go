@@ -1,0 +1,275 @@
+package conformance
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// A Case is one invocation, run by both binaries. doc.go describes the
+// directives its fields come from.
+type Case struct {
+	File string // the testdata file it is in, without .txt
+	Name string
+	Line int // of its "-- name --"
+
+	Args     []string
+	Stdin    []byte
+	HasStdin bool
+	TTY      TTY
+	Keys     [][]byte
+	Env      []string
+	Puts     []Put
+	Setup    [][]string
+	Server   []string
+	NoServer bool
+	Masks    []*regexp.Regexp
+	Timeout  time.Duration
+	Files    []string
+	Pending  string
+}
+
+// TTY says which of stdin, stdout and stderr are the terminal.
+type TTY struct{ Stdin, Stdout, Stderr bool }
+
+// Any reports whether the case needs a terminal at all.
+func (t TTY) Any() bool { return t.Stdin || t.Stdout || t.Stderr }
+
+// A Put is a file written in $HOME before the run.
+type Put struct {
+	Path string
+	Data []byte
+}
+
+// Where reports the case's place, as file:line.
+func (c *Case) Where() string { return fmt.Sprintf("testdata/%s.txt:%d", c.File, c.Line) }
+
+// Load reads every case in dir/*.txt, in file name order.
+func Load(dir string) ([]*Case, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*.txt"))
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(paths)
+	var all []*Case
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		cases, err := Parse(strings.TrimSuffix(filepath.Base(p), ".txt"), string(data))
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, cases...)
+	}
+	return all, nil
+}
+
+// Parse reads the cases of one file, named file (without .txt).
+func Parse(file, data string) ([]*Case, error) {
+	var cases []*Case
+	var c *Case
+	names := map[string]bool{}
+	for i, line := range strings.Split(data, "\n") {
+		where := fmt.Sprintf("testdata/%s.txt:%d", file, i+1)
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if name, ok := header(line); ok {
+			if names[name] {
+				return nil, fmt.Errorf("%s: a second case named %q", where, name)
+			}
+			names[name] = true
+			c = &Case{File: file, Name: name, Line: i + 1}
+			cases = append(cases, c)
+			continue
+		}
+		if c == nil {
+			return nil, fmt.Errorf("%s: a directive before the first case", where)
+		}
+		key, value, ok := strings.Cut(line, ":")
+		if !ok {
+			return nil, fmt.Errorf("%s: want \"key: value\" or \"-- name --\", have %q", where, line)
+		}
+		if err := c.set(strings.TrimSpace(key), strings.TrimSpace(value)); err != nil {
+			return nil, fmt.Errorf("%s: %s: %v", where, strings.TrimSpace(key), err)
+		}
+	}
+	for _, c := range cases {
+		if err := c.check(); err != nil {
+			return nil, fmt.Errorf("%s: %v", c.Where(), err)
+		}
+	}
+	return cases, nil
+}
+
+func header(line string) (string, bool) {
+	name, ok := strings.CutPrefix(line, "-- ")
+	if !ok {
+		return "", false
+	}
+	name, ok = strings.CutSuffix(name, " --")
+	name = strings.TrimSpace(name)
+	return name, ok && name != ""
+}
+
+func (c *Case) set(key, value string) error {
+	switch key {
+	case "args":
+		w, err := words(value)
+		c.Args = append(c.Args, w...)
+		return err
+	case "stdin":
+		b, err := text(value, "\n")
+		c.Stdin = append(c.Stdin, b...)
+		c.HasStdin = true
+		return err
+	case "tty":
+		for _, f := range strings.Fields(value) {
+			switch f {
+			case "stdin":
+				c.TTY.Stdin = true
+			case "stdout":
+				c.TTY.Stdout = true
+			case "stderr":
+				c.TTY.Stderr = true
+			case "all":
+				c.TTY = TTY{true, true, true}
+			default:
+				return fmt.Errorf("%q is not stdin, stdout, stderr or all", f)
+			}
+		}
+		if !c.TTY.Any() {
+			return fmt.Errorf("name stdin, stdout, stderr or all")
+		}
+	case "keys":
+		b, err := text(value, "")
+		if len(b) == 0 && err == nil {
+			err = fmt.Errorf("no keys")
+		}
+		c.Keys = append(c.Keys, b)
+		return err
+	case "env":
+		b, err := text(value, "")
+		if name, _, ok := strings.Cut(string(b), "="); err == nil && (!ok || name == "") {
+			err = fmt.Errorf("want NAME=value")
+		}
+		c.Env = append(c.Env, string(b))
+		return err
+	case "put":
+		path, content, _ := strings.Cut(value, " ")
+		b, err := text(strings.TrimSpace(content), "\n")
+		if path == "" && err == nil {
+			err = fmt.Errorf("want a path and its content")
+		}
+		c.Puts = append(c.Puts, Put{path, b})
+		return err
+	case "setup":
+		w, err := words(value)
+		if len(w) == 0 && err == nil {
+			err = fmt.Errorf("no command")
+		}
+		c.Setup = append(c.Setup, w)
+		return err
+	case "server":
+		if value == "none" {
+			c.NoServer = true
+			return nil
+		}
+		w, err := words(value)
+		c.Server = append(c.Server, w...)
+		return err
+	case "mask":
+		re, err := regexp.Compile(value)
+		c.Masks = append(c.Masks, re)
+		return err
+	case "timeout":
+		d, err := time.ParseDuration(value)
+		if err == nil && d <= 0 {
+			err = fmt.Errorf("not a positive duration")
+		}
+		c.Timeout = d
+		return err
+	case "file":
+		if value == "" {
+			return fmt.Errorf("no path")
+		}
+		c.Files = append(c.Files, value)
+	case "pending":
+		if value == "" {
+			return fmt.Errorf("say what is missing")
+		}
+		c.Pending = value
+	default:
+		return fmt.Errorf("not a directive (doc.go lists them)")
+	}
+	return nil
+}
+
+func (c *Case) check() error {
+	switch {
+	case len(c.Keys) > 0 && !c.TTY.Stdin:
+		return fmt.Errorf("keys need tty: stdin")
+	case c.HasStdin && c.TTY.Stdin:
+		return fmt.Errorf("stdin is the terminal, so it takes keys, not stdin")
+	case c.NoServer && (len(c.Setup) > 0 || len(c.Server) > 0):
+		return fmt.Errorf("server: none, yet setup or server arguments")
+	}
+	return nil
+}
+
+// words splits at spaces; see doc.go for the quoting.
+func words(s string) ([]string, error) {
+	var out []string
+	for {
+		s = strings.TrimLeft(s, " \t")
+		if s == "" {
+			return out, nil
+		}
+		var w string
+		switch s[0] {
+		case '"':
+			q, err := strconv.QuotedPrefix(s)
+			if err != nil {
+				return nil, fmt.Errorf("an unterminated or bad quoted word: %s", s)
+			}
+			w, _ = strconv.Unquote(q)
+			s = s[len(q):]
+		case '\'':
+			end := strings.IndexByte(s[1:], '\'')
+			if end < 0 {
+				return nil, fmt.Errorf("an unterminated quoted word: %s", s)
+			}
+			w, s = s[1:1+end], s[2+end:]
+		default:
+			end := strings.IndexAny(s, " \t")
+			if end < 0 {
+				end = len(s)
+			}
+			w, s = s[:end], s[end:]
+		}
+		if s != "" && s[0] != ' ' && s[0] != '\t' {
+			return nil, fmt.Errorf("a quoted word must end at a space: %s", s)
+		}
+		out = append(out, w)
+	}
+}
+
+// text is a quoted Go string's bytes, or else s and then suffix.
+func text(s, suffix string) ([]byte, error) {
+	if !strings.HasPrefix(s, `"`) {
+		return []byte(s + suffix), nil
+	}
+	u, err := strconv.Unquote(s)
+	if err != nil {
+		return nil, fmt.Errorf("a bad quoted string: %s", s)
+	}
+	return []byte(u), nil
+}

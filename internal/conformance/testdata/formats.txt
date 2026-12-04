@@ -1,0 +1,48 @@
+# --csv, --json and --quoted-json.
+
+-- csv of an array --
+setup: RPUSH l a "b c" "d,e" "f\"g"
+args: --csv -p ${port} LRANGE l 0 -1
+pending: command mode (M2)
+
+-- csv of an integer --
+args: --csv -p ${port} INCR n
+pending: command mode (M2)
+
+-- csv of a missing key --
+args: --csv -p ${port} GET missing
+pending: command mode (M2)
+
+-- json of an array --
+setup: RPUSH l a "b c" "d,e" "f\"g"
+args: --json -p ${port} LRANGE l 0 -1
+pending: command mode (M2)
+
+-- json of a map --
+setup: HSET h f v g w
+args: --json -p ${port} HGETALL h
+pending: command mode (M2)
+
+-- json of binary bytes --
+setup: SET k "a\x00b\nc\xff"
+args: --json -p ${port} GET k
+pending: command mode (M2)
+
+-- quoted json of binary bytes --
+setup: SET k "a\x00b\nc\xff"
+args: --quoted-json -p ${port} GET k
+pending: command mode (M2)
+
+-- json of a missing key --
+args: --json -p ${port} GET missing
+pending: command mode (M2)
+
+-- json of an error --
+args: --json -p ${port} NOSUCHCOMMAND
+pending: command mode (M2)
+
+-- json to a terminal --
+tty: stdout
+setup: RPUSH l a "b c"
+args: --json -p ${port} LRANGE l 0 -1
+pending: command mode (M2)

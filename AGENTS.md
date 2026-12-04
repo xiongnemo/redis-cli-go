@@ -22,7 +22,12 @@ the same way.
     one prints `redis-cli`.
   - `-v` / `--version` prints `<name> <version> (<go version>, <os>/<arch>)`,
     `<name>` as above. The version must stay the second word: release.yml and
-    the package repository's install tests read it.
+    the package repository's install tests read it. Wherever else the real
+    one shows its own version (the first line of `--help`, the interactive
+    `help`), this one shows its own.
+  - Without a server that answers `COMMAND DOCS` (not connected, or an old
+    server), help, hints and completion know Redis 7.2's commands only (see
+    "Licensing").
 
 ## Per-user files
 
@@ -58,15 +63,32 @@ are BSD licensed and may be read; anything ported from them keeps its notice in
 a THIRD_PARTY_NOTICES.md. The repository has no licence of its own yet (the
 owner's choice).
 
+The built-in command table (help, hints and completion when no server answers
+`COMMAND DOCS`) is generated from Redis 7.2's command docs, with Valkey's where
+useful, never from a later Redis.
+
 ## Testing
 
-- Behaviour is proved against the real redis-cli: the same invocation, against
-  the same server, run by both, with stdout, stderr and exit code compared.
-  That runs in GitHub Actions (a Redis service container or the pinned
-  release's binaries), never on the owner's machine.
-- Do not install Redis, Docker, WSL, distributions or toolchains on the owner's
+- Behaviour is proved against the real redis-cli by `internal/conformance`:
+  each case runs through the reference redis-cli and through redis-cli-go,
+  each against a fresh redis-server on the same port, and stdout, stderr, the
+  terminal's bytes, the exit status and the files left behind must be
+  identical. `scripts/redis-ref.sh` builds the reference (the pinned release's
+  redis-cli and redis-server) in CI. The cases are in
+  `internal/conformance/testdata`; doc.go there describes their format.
+- Every change of behaviour comes with its cases. A case for what is not
+  written yet is marked `pending`. CI fails when a pending case matches, so
+  `pending` always means "not done yet".
+- No expected output is stored: the reference produces it on every run. CI
+  first runs every case with the reference on both sides; a case that does
+  not match itself is nondeterministic and needs a mask or rewriting.
+- To see what the reference does, from a machine without Redis, run the probe:
+  `gh workflow run probe.yml -f script='redis-cli --help'`, then read the run's
+  log. Its header says what the script has to work with.
+- All of that runs in GitHub Actions, never on the owner's machine. Do not
+  install Redis, Docker, WSL, distributions or toolchains on the owner's
   Windows machine. Go 1.27 is installed there; `go build`, `go vet` and
-  `go test` of this repository may run locally.
+  `go test` of this repository may run locally (the conformance cases skip).
 - `go test ./...` must pass on Linux, macOS and Windows; CI runs `-race` where it
   can.
 

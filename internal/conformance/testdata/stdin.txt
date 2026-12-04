@@ -1,0 +1,39 @@
+# Standard input: as the last argument, and as commands when it is not a
+# terminal.
+
+-- the last argument from stdin --
+stdin: hello
+args: -p ${port} -x SET k
+pending: command mode (M2)
+
+-- commands from stdin --
+stdin: SET k v
+stdin: GET k
+stdin: INCR n
+stdin: LRANGE missing 0 -1
+args: -p ${port}
+pending: command mode (M2)
+
+-- commands from stdin, to a terminal --
+tty: stdout
+stdin: SET k v
+stdin: GET k
+stdin: INCR n
+stdin: LRANGE missing 0 -1
+args: -p ${port}
+pending: command mode (M2)
+
+-- quoted arguments from stdin --
+stdin: SET k "a b\x41"
+stdin: GET k
+stdin: SET j 'c d'
+stdin: GET j
+args: -p ${port}
+pending: command mode (M2)
+
+-- an error among commands from stdin --
+stdin: SET k v
+stdin: NOSUCHCOMMAND
+stdin: GET k
+args: -p ${port}
+pending: command mode (M2)

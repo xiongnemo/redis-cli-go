@@ -56,6 +56,40 @@ jobs:
         # -race needs cgo; Linux and macOS cover it, Windows runs the plain tests.
         run: go test ${{ runner.os != 'Windows' && '-race' || '' }} ./...
 
+  # AGENTS.md, "Testing": every case in internal/conformance/testdata run by
+  # Redis's own redis-cli and by redis-cli-go, against the same server, and
+  # compared. Release builds only follow commits this passed.
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: ./.github/actions/redis-ref
+      # A case the reference does not repeat exactly is not a test of
+      # anything: it needs a mask, or another case.
+      - name: The cases are deterministic (the reference against itself)
+        env:
+          REDIS_CLI_GO: self
+        run: go test -count=1 -timeout 20m -run TestConformance ./internal/conformance/
+      - name: Build redis-cli-go with the race detector
+        run: go build -race -o "$RUNNER_TEMP/redis-cli-go" ./cmd/redis-cli-go
+      - name: redis-cli-go against the reference
+        env:
+          REDIS_CLI_GO: ${{ runner.temp }}/redis-cli-go
+          CONFORMANCE_REPORT_DIR: ${{ runner.temp }}/conformance
+        run: go test -count=1 -timeout 20m -run TestConformance ./internal/conformance/
+      # Both sides' raw outputs of every case that differs, pending or not.
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: conformance-report
+          path: ${{ runner.temp }}/conformance
+          if-no-files-found: ignore
+          retention-days: 7
+
   # scripts/version.sh and scripts/version.ps1 are one rule written twice, so
   # they must agree: as CI runs them, and as a developer's checkout does.
   version-scripts:

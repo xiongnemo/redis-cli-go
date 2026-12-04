@@ -1,0 +1,91 @@
+# Options, and what is printed before or instead of a command's reply.
+# -v / --version print our own version (AGENTS.md, "Goal"), so no case runs
+# them, and the version in --help's first line is masked.
+
+-- help --
+server: none
+args: --help
+mask: \Aredis-cli [^\n]*
+pending: options (M1)
+
+-- an unknown option --
+server: none
+args: --no-such-option
+pending: options (M1)
+
+-- an option without its value --
+server: none
+args: -p
+pending: options (M1)
+
+-- a port that is not a number --
+server: none
+args: -p notanumber PING
+pending: options (M1)
+
+-- a password on the command line, without a server --
+server: none
+args: -a secret -p ${port} PING
+pending: options (M1)
+
+-- a password the server does not want --
+args: -a secret -p ${port} PING
+pending: command mode (M2)
+
+-- no warning about the password --
+args: --no-auth-warning -a secret -p ${port} PING
+pending: command mode (M2)
+
+-- a user and a password the server does not know --
+args: --user someone --pass secret -p ${port} PING
+pending: command mode (M2)
+
+-- REDISCLI_AUTH --
+env: REDISCLI_AUTH=secret
+args: -p ${port} PING
+pending: command mode (M2)
+
+-- a URI --
+args: -u redis://127.0.0.1:${port} PING
+pending: command mode (M2)
+
+-- a URI with a database --
+setup: SELECT 3
+setup: SET k three
+args: -u redis://127.0.0.1:${port}/3 GET k
+pending: command mode (M2)
+
+-- a URI with a password --
+args: -u redis://:secret@127.0.0.1:${port} PING
+pending: command mode (M2)
+
+-- a URI with another scheme --
+server: none
+args: -u http://127.0.0.1:${port} PING
+pending: options (M1)
+
+-- localhost --
+args: -h localhost -p ${port} PING
+pending: command mode (M2)
+
+-- a database --
+setup: SELECT 1
+setup: SET k one
+args: -n 1 -p ${port} GET k
+pending: command mode (M2)
+
+-- repeat --
+args: -r 3 -p ${port} INCR n
+pending: command mode (M2)
+
+-- repeat at an interval --
+args: -r 2 -i 0.1 -p ${port} INCR n
+pending: command mode (M2)
+
+-- an error reply, without -e --
+args: -p ${port} NOSUCHCOMMAND
+pending: command mode (M2)
+
+-- an error reply, with -e --
+args: -e -p ${port} NOSUCHCOMMAND
+pending: command mode (M2)

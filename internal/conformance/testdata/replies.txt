@@ -1,0 +1,195 @@
+# A command on the command line: each kind of reply, to a pipe (raw) and to
+# a terminal (the standard format).
+
+-- ping --
+args: -p ${port} PING
+pending: command mode (M2)
+
+-- ping, to a terminal --
+tty: stdout
+args: -p ${port} PING
+pending: command mode (M2)
+
+-- a missing key --
+args: -p ${port} GET missing
+pending: command mode (M2)
+
+-- a missing key, to a terminal --
+tty: stdout
+args: -p ${port} GET missing
+pending: command mode (M2)
+
+-- a string --
+setup: SET k "hello world"
+args: -p ${port} GET k
+pending: command mode (M2)
+
+-- a string, to a terminal --
+tty: stdout
+setup: SET k "hello world"
+args: -p ${port} GET k
+pending: command mode (M2)
+
+-- binary bytes --
+setup: SET k "a\x00b\nc\"d\xff\\"
+args: -p ${port} GET k
+pending: command mode (M2)
+
+-- binary bytes, to a terminal --
+tty: stdout
+setup: SET k "a\x00b\nc\"d\xff\\"
+args: -p ${port} GET k
+pending: command mode (M2)
+
+-- an integer --
+args: -p ${port} INCR n
+pending: command mode (M2)
+
+-- an integer, to a terminal --
+tty: stdout
+args: -p ${port} INCR n
+pending: command mode (M2)
+
+-- an array --
+setup: RPUSH l a "b c" ""
+args: -p ${port} LRANGE l 0 -1
+pending: command mode (M2)
+
+-- an array, to a terminal --
+tty: stdout
+setup: RPUSH l a "b c" ""
+args: -p ${port} LRANGE l 0 -1
+pending: command mode (M2)
+
+-- an empty array, to a terminal --
+tty: stdout
+args: -p ${port} LRANGE missing 0 -1
+pending: command mode (M2)
+
+-- nested arrays, to a terminal --
+tty: stdout
+setup: XADD s 1-0 f v
+setup: XADD s 2-0 g w h x
+args: -p ${port} XRANGE s - +
+pending: command mode (M2)
+
+-- nested arrays --
+setup: XADD s 1-0 f v
+setup: XADD s 2-0 g w h x
+args: -p ${port} XRANGE s - +
+pending: command mode (M2)
+
+-- an error --
+args: -p ${port} NOSUCHCOMMAND a b
+pending: command mode (M2)
+
+-- an error, to a terminal --
+tty: stdout
+args: -p ${port} NOSUCHCOMMAND a b
+pending: command mode (M2)
+
+-- a status, to a terminal --
+tty: stdout
+args: -p ${port} SET k v
+pending: command mode (M2)
+
+-- raw to a terminal --
+tty: stdout
+setup: RPUSH l a "b c"
+args: --raw -p ${port} LRANGE l 0 -1
+pending: command mode (M2)
+
+-- not raw to a pipe --
+setup: RPUSH l a "b c"
+args: --no-raw -p ${port} LRANGE l 0 -1
+pending: command mode (M2)
+
+-- a map in RESP3, to a terminal --
+tty: stdout
+setup: HSET h f v g w
+args: -3 -p ${port} HGETALL h
+pending: command mode (M2)
+
+-- a map in RESP3 --
+setup: HSET h f v g w
+args: -3 -p ${port} HGETALL h
+pending: command mode (M2)
+
+-- a map in RESP2, to a terminal --
+tty: stdout
+setup: HSET h f v g w
+args: -p ${port} HGETALL h
+pending: command mode (M2)
+
+# DEBUG PROTOCOL replies with each RESP3 type.
+
+-- resp3 double, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL double
+pending: command mode (M2)
+
+-- resp3 double --
+args: -3 -p ${port} DEBUG PROTOCOL double
+pending: command mode (M2)
+
+-- resp3 bignum, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL bignum
+pending: command mode (M2)
+
+-- resp3 bignum --
+args: -3 -p ${port} DEBUG PROTOCOL bignum
+pending: command mode (M2)
+
+-- resp3 null, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL null
+pending: command mode (M2)
+
+-- resp3 true, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL true
+pending: command mode (M2)
+
+-- resp3 false --
+args: -3 -p ${port} DEBUG PROTOCOL false
+pending: command mode (M2)
+
+-- resp3 set, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL set
+pending: command mode (M2)
+
+-- resp3 map, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL map
+pending: command mode (M2)
+
+-- resp3 attribute, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL attrib
+pending: command mode (M2)
+
+-- resp3 verbatim, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL verbatim
+pending: command mode (M2)
+
+-- resp3 verbatim --
+args: -3 -p ${port} DEBUG PROTOCOL verbatim
+pending: command mode (M2)
+
+-- resp3 push, to a terminal --
+tty: stdout
+args: -3 -p ${port} DEBUG PROTOCOL push
+pending: command mode (M2)
+
+-- resp2 bignum, to a terminal --
+tty: stdout
+args: -p ${port} DEBUG PROTOCOL bignum
+pending: command mode (M2)
+
+-- resp2 map, to a terminal --
+tty: stdout
+args: -p ${port} DEBUG PROTOCOL map
+pending: command mode (M2)
