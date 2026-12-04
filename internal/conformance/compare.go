@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -25,7 +26,7 @@ func streams(c *Case, ref, ours *result) []stream {
 		{"stderr", ref.stderr, ours.stderr},
 	}
 	if c.TTY.Any() {
-		s = append(s, stream{"terminal", ref.tty, ours.tty})
+		s = append(s, stream{"terminal", ttyNoise(ref.tty), ttyNoise(ours.tty)})
 	}
 	file := func(r *result, name string) []byte {
 		if data, ok := r.files[name]; ok {
@@ -43,6 +44,16 @@ func streams(c *Case, ref, ours *result) []stream {
 		}
 	}
 	return s
+}
+
+// ttyNoise undoes what the system's terminal adds by itself. macOS's
+// (xnu's tty.c) doubles the CR of a newline (ONLCR) that its output queue
+// fills up at, whoever writes it; Linux's adds nothing.
+func ttyNoise(b []byte) []byte {
+	if runtime.GOOS != "darwin" {
+		return b
+	}
+	return bytes.ReplaceAll(b, []byte("\r\r\n"), []byte("\r\n"))
 }
 
 // sortLines sorts b's lines, for output whose order the server decides.
