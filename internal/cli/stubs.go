@@ -16,20 +16,8 @@ func (c *CLI) notYet(what string) {
 
 type clusterManagerCommandProc func(argv []string) int
 
-func (c *CLI) validateClusterManagerCommand() clusterManagerCommandProc {
-	c.notYet("--cluster")
-	return nil
-}
-
-func (c *CLI) clusterManagerModeRun(proc clusterManagerCommandProc) { c.notYet("--cluster") }
-func (c *CLI) latencyMode()                                         { c.notYet("--latency") }
-func (c *CLI) latencyDistMode()                                     { c.notYet("--latency-dist") }
-func (c *CLI) vsetRecallMode()                                      { c.notYet("--vset-recall") }
-func (c *CLI) sendCapa()                                            {}
-func (c *CLI) sendReplconf(arg1, arg2 string) bool                  { return true }
-func (c *CLI) slaveMode(sendSync bool)                              { c.notYet("--replica") }
-func (c *CLI) sendRdbOnly()                                         {}
-func (c *CLI) getRDB(node any)                                      { c.notYet("--rdb") }
-func (c *CLI) pipeMode()                                            { c.notYet("--pipe") }
-func (c *CLI) keyStats(samples uint, cursor uint64, top int)        { c.notYet("--keystats") }
-func (c *CLI) testHintSuite(file string)                            { c.notYet("--test_hint_file") }
+func (c *CLI) latencyMode()                                  { c.notYet("--latency") }
+func (c *CLI) latencyDistMode()                              { c.notYet("--latency-dist") }
+func (c *CLI) vsetRecallMode()                               { c.notYet("--vset-recall") }
+func (c *CLI) keyStats(samples uint, cursor uint64, top int) { c.notYet("--keystats") }
+func (c *CLI) testHintSuite(file string)                     { c.notYet("--test_hint_file") }
