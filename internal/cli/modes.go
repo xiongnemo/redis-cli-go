@@ -143,7 +143,6 @@ type typeinfo struct {
 // same, so this is Sprintf.
 func cfmt(format string, a ...any) string { return fmt.Sprintf(format, a...) }
 
-
 func (c *CLI) getKeyTypes(types *rdict[*typeinfo], keys *hiredis.Reply) []*typeinfo {
 	for _, k := range keys.Element {
 		c.ctx.AppendCommand("TYPE", k.Str)

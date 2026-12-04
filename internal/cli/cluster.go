@@ -109,10 +109,10 @@ func (c *CLI) clusterManagerLog(level int, format string, a ...any) {
 	}
 }
 
-func (c *CLI) logInfo(format string, a ...any)  { c.clusterManagerLog(logInfo, format, a...) }
-func (c *CLI) logWarn(format string, a ...any)  { c.clusterManagerLog(logWarn, format, a...) }
-func (c *CLI) logErr(format string, a ...any)   { c.clusterManagerLog(logErr, format, a...) }
-func (c *CLI) logOk(format string, a ...any)    { c.clusterManagerLog(logSuccess, format, a...) }
+func (c *CLI) logInfo(format string, a ...any) { c.clusterManagerLog(logInfo, format, a...) }
+func (c *CLI) logWarn(format string, a ...any) { c.clusterManagerLog(logWarn, format, a...) }
+func (c *CLI) logErr(format string, a ...any)  { c.clusterManagerLog(logErr, format, a...) }
+func (c *CLI) logOk(format string, a ...any)   { c.clusterManagerLog(logSuccess, format, a...) }
 
 func (c *CLI) printReplyError(n *clusterNode, err string) {
 	c.logErr("Node %s:%d replied with error:\n%s\n", n.ip, n.port, cstr(err))
