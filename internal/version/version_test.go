@@ -37,10 +37,13 @@ func TestIsBase(t *testing.T) {
 	}
 }
 
-// The version is the second word of the line, wherever it is read from.
+// The name is the first word and the version the second, whatever the name.
 func TestDescribe(t *testing.T) {
-	fields := strings.Fields(Describe())
-	if len(fields) < 2 || fields[0] != "redis-cli-go" || fields[1] != Current().String() {
-		t.Errorf("Describe() = %q, want redis-cli-go %s ...", Describe(), Current())
+	for _, name := range []string{"redis-cli-go", "redis-cli"} {
+		line := Describe(name)
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != name || fields[1] != Current().String() {
+			t.Errorf("Describe(%q) = %q, want %s %s ...", name, line, name, Current())
+		}
 	}
 }

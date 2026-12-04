@@ -21,6 +21,11 @@ alias redis-cli=redis-cli-go          # bash, zsh: in ~/.bashrc or ~/.zshrc
 Set-Alias redis-cli redis-cli-go      # PowerShell: in $PROFILE
 ```
 
+It calls itself by the name it was run as, in usage, help, errors and
+`--version`: through an alias that is still `redis-cli-go`; through a link or
+copy named `redis-cli` (`redis-cli.exe` on Windows) it is `redis-cli`, and the
+text reads as Redis's own does.
+
 ## Install
 
 Builds are on [GitHub Releases](https://github.com/xiongnemo/redis-cli-go/releases)

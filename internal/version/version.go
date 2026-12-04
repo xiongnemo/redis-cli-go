@@ -81,11 +81,12 @@ func Current() Build {
 	return b
 }
 
-// Describe is the line `redis-cli-go --version` prints. Its second word is
-// the version: release.yml, scripts/version.sh and the package repository's
-// install tests all read it from there.
-func Describe() string {
-	return fmt.Sprintf("redis-cli-go %s (%s, %s/%s)", Current(), runtime.Version(), runtime.GOOS, runtime.GOARCH)
+// Describe is the line `--version` prints, for a program run as name (the
+// first word, as the real redis-cli's is its name). The second word is the
+// version: release.yml and the package repository's install tests read it
+// from there, so it stays second whatever the name.
+func Describe(name string) string {
+	return fmt.Sprintf("%s %s (%s, %s/%s)", name, Current(), runtime.Version(), runtime.GOOS, runtime.GOARCH)
 }
 
 // IsBase reports whether tag is an exact vMAJOR.MINOR.PATCH tag. Only

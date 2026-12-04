@@ -19,8 +19,9 @@ v{major}.{minor}.{patch}-{branch}-{first 12 characters of the commit}[-dirty]
 - Characters a file name cannot carry are replaced by `-` in the branch name;
   uncommitted changes add `-dirty`.
 - `redis-cli-go --version` (or `-v`) prints `redis-cli-go <version> (<go version>, <os>/<arch>)`.
-  The version is always the second word: the release workflow and the package
-  repository's install tests read it from there.
+  The first word is the name it was run as (AGENTS.md, "Name"). The version is
+  always the second word: the release workflow and the package repository's
+  install tests read it from there.
 - `scripts/version.sh` works the version out and `-ldflags -X` writes it into
   `internal/version`; CI and local builds use the same script.
   `scripts/version.ps1` is the same for Windows shells without bash, and CI

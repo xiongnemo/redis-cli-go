@@ -14,24 +14,26 @@ real one: the same options and their parsing, the same output byte for byte
 RESP3, TLS, Unix sockets and URIs. Where the real one is odd, this one is odd in
 the same way.
 
-- **Reference version:** not pinned yet. Pin one Redis release's redis-cli here
-  (e.g. "Redis 8.x.y redis-cli") before writing behaviour, and move it on only
-  deliberately, in a commit of its own.
+- **Reference version:** the redis-cli of Redis 8.12.0 (released 2026-11-22).
+  Move it on only deliberately, in a commit of its own.
 - **Known, deliberate differences** are listed here and nowhere else:
   - The command is `redis-cli-go` (see "Name").
-  - `-v` / `--version` prints `redis-cli-go <version> (<go version>, <os>/<arch>)`.
-    The version must stay the second word: release.yml and the package
-    repository's install tests read it.
+  - It calls itself by the name it was run as (see "Name"), wherever the real
+    one prints `redis-cli`.
+  - `-v` / `--version` prints `<name> <version> (<go version>, <os>/<arch>)`,
+    `<name>` as above. The version must stay the second word: release.yml and
+    the package repository's install tests read it.
 
-## Open decisions: ask the owner, don't settle them yourself
+## Per-user files
 
-- **Per-user files.** The real redis-cli keeps `~/.rediscli_history` and reads
-  `~/.redisclirc` (moved by `REDISCLI_HISTFILE` / `REDISCLI_RCFILE`). The
-  owner's tools otherwise keep per-user files in the XDG layout under `~`
-  (also on Windows and macOS), with a `migrate` command. Which one applies
-  here is the owner's call.
-- **The program name in usage and error text** that the real one prints as
-  `redis-cli`.
+As the real redis-cli: history in `~/.rediscli_history` and preferences read
+from `~/.redisclirc`, moved by `REDISCLI_HISTFILE` / `REDISCLI_RCFILE`, with
+every other detail of the real one's rules (when each file is read and
+written, what an empty variable, an unset `HOME` or `/dev/null` means). `~` is
+`$HOME`, read as the real one reads it; on Windows it is `%USERPROFILE%`.
+
+This is a deliberate exception to the XDG layout the owner's other tools use
+(nemosh has one too), so there is no `migrate` command.
 
 ## Name
 
@@ -40,6 +42,12 @@ The command, the binary and the packages are `redis-cli-go`, never
 `redis` and `valkey` packages, and both must install side by side. No package
 installs a `redis-cli`, and the Scoop manifest adds no `redis-cli` shim. The
 README, and the Scoop manifest's notes, tell users this and how to alias it.
+
+In its own text (usage, `--help`, error messages, `--version`) the program
+calls itself by the name it was run as: the basename of argv[0], without
+`.exe` on Windows, and `redis-cli-go` if that is empty. Wherever the real one
+prints `redis-cli`, this one prints that name, so a link named `redis-cli`
+reads exactly like the real one.
 
 ## Licensing
 
