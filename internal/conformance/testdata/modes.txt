@@ -217,6 +217,18 @@ args: -p ${port} --pipe
 stdin: "garbage\r\n"
 args: -p ${port} --pipe
 
+-- pipe with a timeout --
+stdin: "*1\r\n$4\r\nPING\r\n"
+args: -p ${port} --pipe --pipe-timeout 5
+
+-- pipe with no timeout --
+stdin: "*1\r\n$4\r\nPING\r\n"
+args: -p ${port} --pipe --pipe-timeout 0
+
+-- pipe, the server too slow for the timeout --
+stdin: "*3\r\n$5\r\nDEBUG\r\n$5\r\nSLEEP\r\n$1\r\n3\r\n"
+args: -p ${port} --pipe --pipe-timeout 1
+
 -- rdb to a file --
 server: --repl-diskless-sync-delay 0
 setup: SET a 1

@@ -38,6 +38,9 @@ type Case struct {
 	// not change them: a server's own order (a cluster node's list of the
 	// others) is then the same for both.
 	Shared bool
+	// Standalone also starts, beside the nodes, a server not in cluster
+	// mode, on ${sport}.
+	Standalone bool
 	// TLS has the server speak TLS only, with the harness's certificates;
 	// TLSAuth also has it ask clients for theirs.
 	TLS, TLSAuth bool
@@ -245,6 +248,11 @@ func (c *Case) set(key, value string) error {
 			return fmt.Errorf("say yes")
 		}
 		c.Shared = true
+	case "standalone":
+		if value != "yes" {
+			return fmt.Errorf("say yes")
+		}
+		c.Standalone = true
 	case "sort":
 		switch value {
 		case "stdout":
@@ -320,6 +328,8 @@ func (c *Case) check() error {
 		return fmt.Errorf("server: none, yet nodes")
 	case c.Redis != "" && (c.NoServer || c.TLS):
 		return fmt.Errorf("redis is for a server without TLS")
+	case c.Standalone && c.Nodes == 0:
+		return fmt.Errorf("standalone is a server beside nodes")
 	case c.Redis == "6.2" && c.Nodes > 0:
 		return fmt.Errorf("6.2 has no --cluster-port: its nodes are 7.2's")
 	case c.Masters > 0 && c.Nodes < c.Masters*(c.Replicas+1):

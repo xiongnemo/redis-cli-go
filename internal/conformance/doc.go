@@ -45,6 +45,10 @@
 //	cluster: 3 1               join the first nodes into a cluster first:
 //	                           3 masters, the slots in even ranges, and 1
 //	                           replica each (nodes 4 to 6 here)
+//	standalone: yes            with nodes, a server not in cluster mode as
+//	                           well, on ${sport} ("@s SET k v" sets it up)
+//	redis: 7.2                 an older redis-server instead of the
+//	                           reference's: 7.2 or 6.2 (scripts/redis-ref.sh)
 //	interrupt:                 SIGINT, as a step among the keys, once the
 //	                           terminal is quiet
 //	shared: yes                both runs against the same servers, started

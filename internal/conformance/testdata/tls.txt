@@ -94,3 +94,10 @@ args: --tls --cacert ${home}/nosuch.crt --cluster check 127.0.0.1:${port}
 -- tls with a CA that is not there, eval --
 put: s.lua "return 1"
 args: --tls --cacert ${home}/nosuch.crt -p ${port} --eval ${home}/s.lua
+-- tls with TLS 1.3's suites --
+tls: yes
+args: --tls --cacert ${cacert} --tls-ciphersuites TLS_AES_128_GCM_SHA256 -p ${port} PING
+
+-- tls with a suite that is not one --
+tls: yes
+args: --tls --cacert ${cacert} --tls-ciphersuites NOSUCH -p ${port} PING

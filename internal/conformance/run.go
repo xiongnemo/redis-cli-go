@@ -107,7 +107,7 @@ func (c *Case) replacer(p place) *strings.Replacer {
 	if c.Nodes > 0 {
 		port = p.nodes[0]
 	}
-	pairs := []string{"${port}", strconv.Itoa(port), "${sock}", p.sock, "${home}", p.home}
+	pairs := []string{"${port}", strconv.Itoa(port), "${sock}", p.sock, "${home}", p.home, "${sport}", strconv.Itoa(p.port)}
 	if p.certs != nil {
 		pairs = append(pairs, "${cacert}", p.certs.caCert, "${cert}", p.certs.clientCert, "${key}", p.certs.clientKey,
 			"${tlsdir}", p.certs.dir)
@@ -155,9 +155,19 @@ func (h *harness) startServers(c *Case, p place) (stop func(), err error) {
 	}
 	switch {
 	case c.Nodes > 0:
-		nodes, err := h.startNodes(p, c, expand(x, c.Server))
+		var nodes []*server
+		nodes, err = h.startNodes(p, c, expand(x, c.Server)) // err: the deferred stop sees it
 		if err != nil {
 			return nil, err
+		}
+		var standalone *server
+		if c.Standalone {
+			standalone, err = startServer(h.serverFor(c), filepath.Join(p.data, "standalone"), p.port, p.sock, nil)
+			if err != nil {
+				stopAll(nodes)
+				return nil, err
+			}
+			nodes = append(nodes, standalone) // stopped with them
 		}
 		stop = func() { stopAll(nodes) }
 		defer func() {
@@ -171,11 +181,14 @@ func (h *harness) startServers(c *Case, p place) (stop func(), err error) {
 			}
 		}
 		for _, cmd := range c.Setup {
-			// "@3 SET k v" runs on the third node; the first by default.
+			// "@3 SET k v" runs on the third node, "@s SET k v" on the
+			// standalone server; the first node by default.
 			target := nodes[0]
-			if len(cmd) > 1 && strings.HasPrefix(cmd[0], "@") {
+			if len(cmd) > 1 && cmd[0] == "@s" && standalone != nil {
+				target, cmd = standalone, cmd[1:]
+			} else if len(cmd) > 1 && strings.HasPrefix(cmd[0], "@") {
 				k, err := strconv.Atoi(cmd[0][1:])
-				if err != nil || k < 1 || k > len(nodes) {
+				if err != nil || k < 1 || k > c.Nodes {
 					return nil, fmt.Errorf("setup: no node %s", cmd[0])
 				}
 				target, cmd = nodes[k-1], cmd[1:]
