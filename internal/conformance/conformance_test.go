@@ -67,11 +67,18 @@ const (
 // check runs both sides of a case and judges it.
 func (h *harness) check(index int, c *Case, self bool, reportDir string) (outcome, string) {
 	p := h.place(index)
-	ref, err := h.run(c, h.ref, p)
+	if c.Shared {
+		stop, err := h.startServers(c, p)
+		if err != nil {
+			return failed, fmt.Sprintf("the servers: %v", err)
+		}
+		defer stop()
+	}
+	ref, err := h.run(c, h.ref, p, c.Shared)
 	if err != nil {
 		return failed, fmt.Sprintf("the reference: %v", err)
 	}
-	ours, err := h.run(c, h.ours, p)
+	ours, err := h.run(c, h.ours, p, c.Shared)
 	var differences string
 	if err != nil {
 		differences = fmt.Sprintf("redis-cli-go: %v\n", err)

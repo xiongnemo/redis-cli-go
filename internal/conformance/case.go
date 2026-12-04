@@ -34,10 +34,16 @@ type Case struct {
 	Nodes    int
 	Masters  int
 	Replicas int
-	Masks    []*regexp.Regexp
-	Timeout  time.Duration
-	Files    []string
-	Pending  string
+	// Shared runs both sides against the same servers, for cases that do
+	// not change them: a server's own order (a cluster node's list of the
+	// others) is then the same for both.
+	Shared bool
+	// SortStdout compares stdout's lines whatever their order.
+	SortStdout bool
+	Masks      []*regexp.Regexp
+	Timeout    time.Duration
+	Files      []string
+	Pending    string
 }
 
 // TTY says which of stdin, stdout and stderr are the terminal.
@@ -210,6 +216,16 @@ func (c *Case) set(key, value string) error {
 			return fmt.Errorf("want two numbers, masters (at least 1) and replicas")
 		}
 		c.Masters, c.Replicas = m, r
+	case "shared":
+		if value != "yes" {
+			return fmt.Errorf("say yes")
+		}
+		c.Shared = true
+	case "sort":
+		if value != "stdout" {
+			return fmt.Errorf("only stdout can be sorted")
+		}
+		c.SortStdout = true
 	case "mask":
 		re, err := regexp.Compile(value)
 		c.Masks = append(c.Masks, re)

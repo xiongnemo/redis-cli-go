@@ -15,5 +15,3 @@ func (c *CLI) notYet(what string) {
 }
 
 type clusterManagerCommandProc func(argv []string) int
-
-func (c *CLI) keyStats(samples uint, cursor uint64, top int) { c.notYet("--keystats") }

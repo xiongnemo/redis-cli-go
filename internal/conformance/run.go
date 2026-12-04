@@ -89,8 +89,8 @@ type result struct {
 	files          map[string][]byte // nil: no such file
 }
 
-// run runs c through cli at p, with a fresh home and a fresh server.
-func (h *harness) run(c *Case, cli string, p place) (*result, error) {
+// replacer expands ${port}, ${sock}, ${home} and ${port1}... for p.
+func (c *Case) replacer(p place) *strings.Replacer {
 	port := p.port
 	if c.Nodes > 0 {
 		port = p.nodes[0]
@@ -99,11 +99,15 @@ func (h *harness) run(c *Case, cli string, p place) (*result, error) {
 	for k, np := range p.nodes {
 		pairs = append(pairs, "${port"+strconv.Itoa(k+1)+"}", strconv.Itoa(np))
 	}
-	x := strings.NewReplacer(pairs...)
-	for _, dir := range []string{p.home, p.data} {
-		if err := os.RemoveAll(dir); err != nil {
-			return nil, err
-		}
+	return strings.NewReplacer(pairs...)
+}
+
+// run runs c through cli at p, with a fresh home and, unless the case
+// shares its servers between runs (stop is then nil), fresh servers.
+func (h *harness) run(c *Case, cli string, p place, shared bool) (*result, error) {
+	x := c.replacer(p)
+	if err := os.RemoveAll(p.home); err != nil {
+		return nil, err
 	}
 	if err := os.MkdirAll(p.home, 0o755); err != nil {
 		return nil, err
@@ -117,13 +121,34 @@ func (h *harness) run(c *Case, cli string, p place) (*result, error) {
 			return nil, err
 		}
 	}
+	if !shared {
+		stop, err := h.startServers(c, p)
+		if err != nil {
+			return nil, err
+		}
+		defer stop()
+	}
+	return h.execute(c, cli, p, x)
+}
+
+// startServers starts what the case runs against, fresh, and sets it up.
+func (h *harness) startServers(c *Case, p place) (stop func(), err error) {
+	x := c.replacer(p)
+	if err := os.RemoveAll(p.data); err != nil {
+		return nil, err
+	}
 	switch {
 	case c.Nodes > 0:
 		nodes, err := h.startNodes(p, c.Nodes, expand(x, c.Server))
 		if err != nil {
 			return nil, err
 		}
-		defer stopAll(nodes)
+		stop = func() { stopAll(nodes) }
+		defer func() {
+			if err != nil {
+				stop()
+			}
+		}()
 		if c.Masters > 0 {
 			if err := joinCluster(nodes[:c.Masters*(c.Replicas+1)], c.Masters, c.Replicas); err != nil {
 				return nil, fmt.Errorf("cluster: %w", err)
@@ -148,15 +173,23 @@ func (h *harness) run(c *Case, cli string, p place) (*result, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer srv.stop()
+		stop = srv.stop
 		setup := make([][]string, len(c.Setup))
 		for i, cmd := range c.Setup {
 			setup[i] = expand(x, cmd)
 		}
 		if err := srv.send(setup); err != nil {
+			srv.stop()
 			return nil, fmt.Errorf("setup: %w", err)
 		}
+	default:
+		stop = func() {}
 	}
+	return stop, nil
+}
+
+// execute runs the program and reads the files it left.
+func (h *harness) execute(c *Case, cli string, p place, x *strings.Replacer) (*result, error) {
 	res, err := execute(c, cli, p, x)
 	if err != nil {
 		return res, err

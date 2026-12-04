@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -37,8 +38,18 @@ func streams(c *Case, ref, ours *result) []stream {
 	}
 	for i := range s {
 		s[i].ref, s[i].ours = mask(c, s[i].ref), mask(c, s[i].ours)
+		if c.SortStdout && s[i].name == "stdout" {
+			s[i].ref, s[i].ours = sortLines(s[i].ref), sortLines(s[i].ours)
+		}
 	}
 	return s
+}
+
+// sortLines sorts b's lines, for output whose order the server decides.
+func sortLines(b []byte) []byte {
+	lines := bytes.SplitAfter(b, []byte("\n"))
+	slices.SortFunc(lines, bytes.Compare)
+	return bytes.Join(lines, nil)
 }
 
 func mask(c *Case, b []byte) []byte {

@@ -41,6 +41,7 @@ server: none
 args: -c -s /tmp/x.sock PING
 
 -- --cluster info --
+shared: yes
 nodes: 3
 cluster: 3 0
 setup: SET b 1
@@ -49,65 +50,77 @@ setup: @2 SET z 3
 args: --cluster info 127.0.0.1:${port1}
 
 -- --cluster info with host and port apart --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster info 127.0.0.1 ${port2}
 
 -- --cluster info with replicas --
+shared: yes
 nodes: 6
 cluster: 3 1
 args: --cluster info 127.0.0.1:${port1}
 
 -- --cluster check --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster check 127.0.0.1:${port1}
 
 -- --cluster check with replicas --
+shared: yes
 nodes: 6
 cluster: 3 1
 args: --cluster check 127.0.0.1:${port4}
 
 -- --cluster check with multiple owners --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster check 127.0.0.1:${port1} --cluster-search-multiple-owners
 
 -- --cluster check, colored --
+shared: yes
 nodes: 3
 cluster: 3 0
 env: TERM=xterm-256color
 args: --cluster check 127.0.0.1:${port1}
 
 -- --cluster check, uncolored --
+shared: yes
 nodes: 3
 cluster: 3 0
 env: TERM=dumb
 args: --cluster check 127.0.0.1:${port1}
 
 -- --cluster check of a lone node --
+shared: yes
 nodes: 1
 args: --cluster check 127.0.0.1:${port1}
 
 -- --cluster check of a cluster missing slots --
+shared: yes
 nodes: 3
 cluster: 3 0
 setup: CLUSTER DELSLOTSRANGE 0 9
 args: --cluster check 127.0.0.1:${port1}
 
 -- --cluster check of an open slot --
+shared: yes
 nodes: 3
 cluster: 3 0
 setup: CLUSTER SETSLOT 7 MIGRATING 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
 args: --cluster check 127.0.0.1:${port1}
 
 -- --cluster fix of an open slot --
+sort: stdout
 nodes: 3
 cluster: 3 0
 setup: CLUSTER SETSLOT 7 MIGRATING 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
 args: --cluster fix 127.0.0.1:${port1}
 
 -- --cluster fix of missing slots, declined --
+shared: yes
 nodes: 3
 cluster: 3 0
 setup: CLUSTER DELSLOTSRANGE 0 9
@@ -115,22 +128,26 @@ stdin: no
 args: --cluster fix 127.0.0.1:${port1}
 
 -- --cluster fix of a healthy cluster --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster fix 127.0.0.1:${port1}
 
 -- --cluster call --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster call 127.0.0.1:${port1} PING
 
 -- --cluster call, masters only --
+shared: yes
 nodes: 6
 cluster: 3 1
 args: --cluster call 127.0.0.1:${port1} ROLE --cluster-only-masters
 mask: (?m)^127\.0\.0\.1:\d+: master\n\d+$
 
 -- --cluster call, replicas only --
+shared: yes
 nodes: 6
 cluster: 3 1
 args: --cluster call 127.0.0.1:${port1} INFO replication --cluster-only-replicas
@@ -138,36 +155,43 @@ mask: (master_last_io_seconds_ago|slave_read_repl_offset|slave_repl_offset|maste
 mask: master_replid:\w+
 
 -- --cluster call to the slaves of each --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster call 127.0.0.1:${port1} DBSIZE
 
 -- --cluster set-timeout --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster set-timeout 127.0.0.1:${port1} 3000
 
 -- --cluster set-timeout too low --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster set-timeout 127.0.0.1:${port1} 50
 
 -- --cluster rebalance of a balanced cluster --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster rebalance 127.0.0.1:${port1}
 
 -- --cluster rebalance with weights, simulated --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster rebalance 127.0.0.1:${port1} --cluster-weight f937c37e=2 --cluster-simulate
 
 -- --cluster rebalance with an unknown weight --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster rebalance 127.0.0.1:${port1} --cluster-weight nosuch=2
 
 -- --cluster reshard --
+sort: stdout
 nodes: 3
 cluster: 3 0
 setup: SET b 1
@@ -175,16 +199,19 @@ setup: SET k2 2
 args: --cluster reshard 127.0.0.1:${port1} --cluster-from f937c37e949d9efa20d2958af309235c73ec039a --cluster-to 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe --cluster-slots 10 --cluster-yes
 
 -- --cluster reshard to an unknown node --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster reshard 127.0.0.1:${port1} --cluster-to nosuch --cluster-slots 10 --cluster-yes
 
 -- --cluster reshard from all --
+sort: stdout
 nodes: 3
 cluster: 3 0
 args: --cluster reshard 127.0.0.1:${port1} --cluster-from all --cluster-to 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe --cluster-slots 4 --cluster-yes
 
 -- --cluster reshard, asking --
+sort: stdout
 nodes: 3
 cluster: 3 0
 stdin: 3
@@ -194,11 +221,13 @@ stdin: yes
 args: --cluster reshard 127.0.0.1:${port1}
 
 -- --cluster del-node of a node with slots --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster del-node 127.0.0.1:${port1} 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
 
 -- --cluster del-node of an unknown node --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster del-node 127.0.0.1:${port1} nosuch
@@ -209,23 +238,27 @@ setup: @1 CLUSTER ADDSLOTSRANGE 0 16383
 args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1}
 
 -- --cluster add-node --
+sort: stdout
 nodes: 4
 cluster: 3 0
 args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1}
 mask: (?m)^\.+$
 
 -- --cluster add-node as a replica --
+sort: stdout
 nodes: 4
 cluster: 3 0
 args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1} --cluster-slave --cluster-master-id 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
 mask: (?m)^\.+$
 
 -- --cluster add-node as a replica of an unknown master --
+shared: yes
 nodes: 4
 cluster: 3 0
 args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1} --cluster-slave --cluster-master-id nosuch
 
 -- --cluster create --
+sort: stdout
 nodes: 3
 args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2} 127.0.0.1:${port3} --cluster-yes
 mask: (?m)^\.+$
@@ -240,6 +273,7 @@ nodes: 2
 args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2}
 
 -- --cluster create of nodes already in a cluster --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2} 127.0.0.1:${port3} --cluster-yes
@@ -249,11 +283,13 @@ nodes: 3
 args: --cluster create nocolon 127.0.0.1:${port2} 127.0.0.1:${port3}
 
 -- --cluster import without --cluster-from --
+shared: yes
 nodes: 3
 cluster: 3 0
 args: --cluster import 127.0.0.1:${port1}
 
 -- --cluster backup --
+shared: yes
 nodes: 3
 cluster: 3 0
 server: --repl-diskless-sync-delay 0

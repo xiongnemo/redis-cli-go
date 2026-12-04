@@ -250,6 +250,10 @@ func (c *CLI) findBigKeys(memkeys bool, samples uint) {
 		}
 		return t.sizeunit
 	}
+	// On a terminal, 8.12 draws a progress bar and the biggest keys so
+	// far, every refreshInterval, instead of a line for each new one.
+	d := &liveDisplay{c: c, tty: c.stdoutTTY}
+	lastRefresh := time.Now()
 	for {
 		pct = 100 * float64(sampled) / float64(totalKeys)
 		reply := c.sendScan(&it)
@@ -269,27 +273,50 @@ func (c *CLI) findBigKeys(memkeys bool, samples uint) {
 			if t.biggest < sizes[i] {
 				r := sds.Repr(k.Str)
 				t.biggestKey = &r
-				c.printf("[%s%%] Biggest %-6s found so far %s with %d %s\n",
-					pct052(pct), t.name, cstr(r), sizes[i], unit(t))
+				if !d.tty {
+					c.printf("[%s%%] Biggest %-6s found so far %s with %d %s\n",
+						pct052(pct), t.name, cstr(r), sizes[i], unit(t))
+				}
 				t.biggest = sizes[i]
 			}
-			if sampled%1000000 == 0 {
+			if !d.tty && sampled%1000000 == 0 {
 				c.printf("[%s%%] Sampled %d keys so far\n", pct052(pct), sampled)
 			}
 		}
 		if c.cfg.interval != 0 && scanLoops%100 == 0 {
 			usleep(c.cfg.interval)
 		}
-		if c.forceCancelLoop.Load() || it == 0 {
+		done := c.forceCancelLoop.Load() || it == 0
+		if d.tty && !done && time.Since(lastRefresh) >= refreshInterval {
+			d.progress(100*float64(sampled)/float64(totalKeys), "")
+			d.line("Keys sampled: %d", sampled)
+			d.line("")
+			types.Each(func(_ string, t *typeinfo) {
+				if t.biggestKey != nil {
+					d.line("Biggest %-10s found so far %s with %d %s", t.name, cstr(*t.biggestKey), t.biggest, unit(t))
+				}
+			})
+			d.rewind()
+			c.fflush()
+			lastRefresh = time.Now()
+		}
+		if done {
 			break
 		}
 	}
+	if d.tty {
+		d.progress(100*float64(sampled)/float64(totalKeys), "")
+		d.line("Keys sampled: %d", sampled)
+		d.clearBelow(types.Len())
+	}
 
 	c.printf("\n-------- summary -------\n\n")
-	if c.forceCancelLoop.Load() {
-		c.printf("[%s%%] ", pct052(pct))
+	if !d.tty {
+		if c.forceCancelLoop.Load() {
+			c.printf("[%s%%] ", pct052(pct))
+		}
+		c.printf("Sampled %d keys in the keyspace!\n", sampled)
 	}
-	c.printf("Sampled %d keys in the keyspace!\n", sampled)
 	avg := 0.0
 	if totlen != 0 {
 		avg = float64(totlen) / float64(sampled)
@@ -346,6 +373,8 @@ func (c *CLI) findHotKeys() {
 	c.printf("# average sizes per key type.  You can use -i 0.1 to sleep 0.1 sec\n")
 	c.printf("# per 100 SCAN commands (not usually needed).\n\n")
 
+	d := &liveDisplay{c: c, tty: c.stdoutTTY}
+	lastRefresh := time.Now()
 	for {
 		pct = 100 * float64(sampled) / float64(totalKeys)
 		reply := c.sendScan(&it)
@@ -354,7 +383,7 @@ func (c *CLI) findHotKeys() {
 		freqs := c.getKeyFreqs(keys)
 		for i, k := range keys.Element {
 			sampled++
-			if sampled%1000000 == 0 {
+			if !d.tty && sampled%1000000 == 0 {
 				c.printf("[%s%%] Sampled %d keys so far\n", pct052(pct), sampled)
 			}
 			j := 0
@@ -371,20 +400,43 @@ func (c *CLI) findHotKeys() {
 			}
 			counters[j] = freqs[i]
 			hotkeys[j] = sds.Repr(k.Str)
-			c.printf("[%s%%] Hot key %s found so far with counter %d\n", pct052(pct), cstr(hotkeys[j]), freqs[i])
+			if !d.tty {
+				c.printf("[%s%%] Hot key %s found so far with counter %d\n", pct052(pct), cstr(hotkeys[j]), freqs[i])
+			}
 		}
 		if c.cfg.interval != 0 && scanLoops%100 == 0 {
 			usleep(c.cfg.interval)
 		}
-		if c.forceCancelLoop.Load() || it == 0 {
+		done := c.forceCancelLoop.Load() || it == 0
+		if d.tty && !done && time.Since(lastRefresh) >= refreshInterval {
+			d.progress(100*float64(sampled)/float64(totalKeys), "")
+			d.line("Keys sampled: %d", sampled)
+			d.line("")
+			for k := hotkeysSample - 1; k >= 0; k-- {
+				if counters[k] > 0 {
+					d.line("Hot key %s found so far with counter %d", cstr(hotkeys[k]), counters[k])
+				}
+			}
+			d.rewind()
+			c.fflush()
+			lastRefresh = time.Now()
+		}
+		if done {
 			break
 		}
 	}
-	c.printf("\n-------- summary -------\n\n")
-	if c.forceCancelLoop.Load() {
-		c.printf("[%s%%] ", pct052(pct))
+	if d.tty {
+		d.progress(100*float64(sampled)/float64(totalKeys), "")
+		d.line("Keys sampled: %d", sampled)
+		d.clearBelow(1 + hotkeysSample)
 	}
-	c.printf("Sampled %d keys in the keyspace!\n", sampled)
+	c.printf("\n-------- summary -------\n\n")
+	if !d.tty {
+		if c.forceCancelLoop.Load() {
+			c.printf("[%s%%] ", pct052(pct))
+		}
+		c.printf("Sampled %d keys in the keyspace!\n", sampled)
+	}
 	for i := 1; i <= hotkeysSample; i++ {
 		k := hotkeysSample - i
 		if counters[k] > 0 {
