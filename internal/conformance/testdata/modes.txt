@@ -1,0 +1,366 @@
+# The special modes: --scan, --bigkeys, --memkeys, --keystats, --hotkeys,
+# --pipe, --rdb, --replica, --eval and --ldb, and the latency ones. The
+# scanning ones see keys in the server's order, which a server seeds at
+# random when it starts: they share their server between the two runs.
+
+-- scan an empty database --
+args: -p ${port} --scan
+
+-- scan --
+shared: yes
+setup: MSET a 1 b 2 c 3 "with space" 4 "bin\x01ary" 5
+args: -p ${port} --scan
+
+-- scan to a terminal, quoted --
+shared: yes
+tty: stdout
+setup: MSET a 1 "bin\x01ary" 5
+args: -p ${port} --scan
+
+-- scan with a pattern --
+shared: yes
+setup: MSET a1 1 a2 2 b1 3
+args: -p ${port} --scan --pattern "a*"
+
+-- scan with a count --
+shared: yes
+setup: DEBUG POPULATE 100
+args: -p ${port} --scan --count 7
+
+-- scan with a quoted pattern --
+shared: yes
+setup: MSET "bin\x01ary" 1 other 2
+args: -p ${port} --scan --quoted-pattern "\"bin\\x01*\""
+
+-- scan another database --
+shared: yes
+setup: SELECT 1
+setup: SET one 1
+args: -p ${port} -n 1 --scan
+
+-- scan with a count of 0 --
+args: -p ${port} --scan --count 0
+
+-- bigkeys of an empty database --
+args: -p ${port} --bigkeys
+
+-- bigkeys --
+shared: yes
+setup: SET s1 hello
+setup: SET s2 "a longer string value"
+setup: SETBIT bm 100 1
+setup: RPUSH l1 a b c
+setup: RPUSH l2 a
+setup: HSET h1 f v g w
+setup: SADD set1 a b c d
+setup: ZADD z1 1 a 2 b
+setup: XADD x1 1-0 f v
+setup: SET "weird key" v
+args: -p ${port} --bigkeys
+
+-- bigkeys with a module type --
+shared: yes
+setup: SET s1 hello
+setup: VADD vs VALUES 3 0.1 0.2 0.3 e1
+args: -p ${port} --bigkeys
+
+-- bigkeys with a pattern --
+shared: yes
+setup: SET s1 hello
+setup: SET s2 world
+setup: SADD set1 a
+setup: RPUSH l1 a
+args: -p ${port} --bigkeys --pattern "s*"
+
+-- bigkeys to a terminal --
+shared: yes
+tty: stdout
+setup: SET s1 hello
+setup: RPUSH l1 a b c
+setup: HSET h1 f v
+args: -p ${port} --bigkeys
+
+-- bigkeys of an empty database, to a terminal --
+tty: stdout
+args: -p ${port} --bigkeys
+
+-- memkeys --
+shared: yes
+setup: SET s1 hello
+setup: RPUSH l1 a b c
+setup: HSET h1 f v
+setup: ZADD z1 1 a
+args: -p ${port} --memkeys
+
+-- memkeys with samples --
+shared: yes
+setup: RPUSH l1 a b c d e f
+setup: SET s1 hello
+args: -p ${port} --memkeys-samples 2
+
+-- memkeys to a terminal --
+shared: yes
+tty: stdout
+setup: SET s1 hello
+setup: RPUSH l1 a b c
+args: -p ${port} --memkeys
+
+-- keystats of an empty database --
+args: -p ${port} --keystats
+
+-- keystats of one key --
+shared: yes
+setup: SET a 1
+args: -p ${port} --keystats
+
+-- keystats --
+shared: yes
+setup: SET s1 hello
+setup: SET s2 "a longer string value"
+setup: SETBIT bm 100 1
+setup: RPUSH l1 a b c
+setup: RPUSH l2 a
+setup: HSET h1 f v g w
+setup: SADD set1 a b c d
+setup: ZADD z1 1 a 2 b
+setup: XADD x1 1-0 f v
+setup: SET "weird key" v
+args: -p ${port} --keystats
+
+-- keystats with big values --
+shared: yes
+setup: EVAL "redis.call('SET','mid',string.rep('y',70000)) for i=1,1000 do redis.call('RPUSH','biglist',i) end for i=1,300 do redis.call('HSET','bighash','f'..i,i) end for i=1,200 do redis.call('ZADD','bigz',i,'m'..i) end" 0
+setup: SET k v
+setup: SET kk v
+args: -p ${port} --keystats
+
+-- keystats with a module type --
+shared: yes
+setup: SET s1 hello
+setup: VADD vs VALUES 3 0.1 0.2 0.3 e1
+args: -p ${port} --keystats
+
+-- keystats, top 2 --
+shared: yes
+setup: MSET a 1 bb 22 ccc 333 dddd 4444
+args: -p ${port} --keystats --top 2
+
+-- keystats, top 0 --
+shared: yes
+setup: MSET a 1 bb 22
+args: -p ${port} --keystats --top 0
+
+-- keystats with samples --
+shared: yes
+setup: RPUSH l1 a b c d e f
+args: -p ${port} --keystats-samples 2
+
+-- keystats with a pattern --
+shared: yes
+setup: MSET a1 1 a2 2 b1 3
+args: -p ${port} --keystats --pattern "a*"
+
+-- keystats with a pattern nothing matches --
+shared: yes
+setup: MSET a1 1
+args: -p ${port} --keystats --pattern "z*"
+
+-- keystats from a cursor --
+shared: yes
+setup: DEBUG POPULATE 50
+args: -p ${port} --keystats --cursor 5
+
+-- keystats to a terminal --
+shared: yes
+tty: stdout
+setup: SET s1 hello
+setup: RPUSH l1 a b c
+args: -p ${port} --keystats
+
+-- hotkeys without an LFU policy --
+setup: SET a 1
+args: -p ${port} --hotkeys
+
+-- hotkeys --
+shared: yes
+server: --maxmemory-policy allkeys-lfu
+setup: MSET a 1 b 2 c 3
+setup: GET a
+setup: GET a
+setup: GET b
+args: -p ${port} --hotkeys
+
+-- hotkeys to a terminal --
+shared: yes
+tty: stdout
+server: --maxmemory-policy allkeys-lfu
+setup: MSET a 1 b 2
+setup: GET a
+args: -p ${port} --hotkeys
+
+-- hotkeys of an empty database --
+server: --maxmemory-policy allkeys-lfu
+args: -p ${port} --hotkeys
+
+-- pipe --
+stdin: "*3\r\n$3\r\nSET\r\n$2\r\npk\r\n$1\r\nv\r\n*1\r\n$4\r\nPING\r\n*1\r\n$3\r\nBAD\r\n"
+args: -p ${port} --pipe
+
+-- pipe of nothing --
+args: -p ${port} --pipe
+
+-- pipe of inline commands --
+stdin: "PING\r\nSET a b\r\nGET a\r\n"
+args: -p ${port} --pipe
+
+-- pipe of garbage --
+stdin: "garbage\r\n"
+args: -p ${port} --pipe
+
+-- rdb to a file --
+server: --repl-diskless-sync-delay 0
+setup: SET a 1
+args: -p ${port} --rdb ${home}/dump.rdb
+mask: after \d+ bytes
+
+-- rdb to a file that cannot be opened --
+server: --repl-diskless-sync-delay 0
+args: -p ${port} --rdb ${home}/no/such/dir/dump.rdb
+
+-- functions rdb --
+server: --repl-diskless-sync-delay 0
+args: -p ${port} --functions-rdb ${home}/functions.rdb
+mask: after \d+ bytes
+
+-- rdb to stdout --
+server: --repl-diskless-sync-delay 0
+args: -p ${port} --rdb -
+mask: after \d+ bytes
+mask: (?s)\AREDIS.*
+
+-- replica, until interrupted --
+server: --repl-diskless-sync-delay 0
+args: -p ${port} --replica
+timeout: 2s
+mask: after \d+ bytes
+
+-- eval --
+put: s.lua return {KEYS[1], ARGV[1], #KEYS, #ARGV}
+args: -p ${port} --eval s.lua k1 k2 , a1 a2
+
+-- eval without arguments --
+put: s.lua return {KEYS[1], ARGV[1], #KEYS, #ARGV}
+args: -p ${port} --eval s.lua
+
+-- eval, only arguments --
+put: s.lua return {KEYS[1], ARGV[1], #KEYS, #ARGV}
+args: -p ${port} --eval s.lua , a
+
+-- eval, a second comma is an argument --
+put: s.lua return ARGV
+args: -p ${port} --eval s.lua k , , x
+
+-- eval of a script that fails --
+put: bad.lua return redis.call('nosuch')
+args: -p ${port} --eval bad.lua
+mask: script: [0-9a-f]{40}
+
+-- eval of a script that does not compile --
+put: syn.lua syntax error here
+args: -p ${port} --eval syn.lua
+
+-- eval of a file that is not there --
+args: -p ${port} --eval nosuch.lua
+
+-- eval to a terminal --
+tty: stdout
+put: s.lua return {KEYS[1], ARGV[1], #KEYS, #ARGV}
+args: -p ${port} --eval s.lua k1 , a1
+
+-- ldb, stepping --
+put: s.lua return {KEYS[1], ARGV[1], #KEYS, #ARGV}
+stdin: s
+stdin: n
+args: -p ${port} --ldb --eval s.lua k1 , a1
+
+-- ldb of a script that does not compile --
+put: syn.lua syntax error here
+stdin: quit
+args: -p ${port} --ldb --eval syn.lua
+
+-- ldb, quit at once --
+put: s.lua "local a = 1\nreturn a\n"
+stdin: quit
+args: -p ${port} --ldb --eval s.lua
+
+-- latency, once --
+args: -p ${port} --latency -i 0.2
+mask: [\d.]+ [\d.]+ [\d.]+ \d+
+
+-- latency in csv --
+args: -p ${port} --latency --csv -i 0.2
+mask: [\d.]+,[\d.]+,[\d.]+,\d+
+
+-- latency in json --
+args: -p ${port} --latency --json -i 0.2
+mask: [\d.]+
+
+-- latency in quoted json --
+args: -p ${port} --latency --quoted-json -i 0.2
+
+-- latency with percentiles --
+args: -p ${port} --latency-percentiles 50,99 -i 0.2
+mask: [\d.]+
+
+-- latency with percentiles in json --
+args: -p ${port} --latency --json --latency-percentiles 50,99.9 -i 0.2
+mask: \d+\.\d{3}
+mask: "count": \d+
+
+-- latency to a terminal --
+tty: stdout
+args: -p ${port} --latency
+timeout: 1s
+mask: min: [\d.]+, max: [\d.]+, avg: [\d.]+ \(\d+ samples\)
+mask: (\x1b\[0G\x1b\[2K<masked>)+
+
+-- latency history --
+args: -p ${port} --latency-history -i 0.2
+timeout: 1s
+mask: [\d.]+ [\d.]+ [\d.]+ \d+\n
+mask: -- [\d.]+ seconds range
+mask: (<masked>|\s)+
+
+-- latency dist --
+args: -p ${port} --latency-dist -i 0.2
+timeout: 1s
+mask: (?m)^\x1b\[38;5;0m.*$
+mask: (<masked>\n)+
+
+-- intrinsic latency --
+args: --intrinsic-latency 1
+mask: \d+(\.\d+)?
+mask: (Max latency so far: <masked> microseconds\.\n)+
+
+-- intrinsic latency of 0 --
+args: --intrinsic-latency abc
+mask: \d+(\.\d+)?
+mask: (Max latency so far: <masked> microseconds\.\n)+
+
+-- lru test --
+args: -p ${port} --lru-test 100
+timeout: 2s
+
+-- vset recall --
+setup: VADD vs VALUES 3 0.1 0.2 0.3 e1
+setup: VADD vs VALUES 3 0.2 0.1 0.3 e2
+args: -p ${port} --vset-recall vs
+timeout: 1s
+mask: (Queries: \d+ \| Avg recall: [\d.]+%\n)+
+
+-- vset recall of a missing key --
+args: -p ${port} --vset-recall nokey
+
+-- vset recall of another type --
+setup: SET s v
+args: -p ${port} --vset-recall s

@@ -1,0 +1,329 @@
+# More of the interactive mode: the password prompt, interrupting, pub/sub
+# and monitor at the prompt, connect, and editing keys.
+
+-- askpass at a terminal --
+tty: all
+args: --askpass -p ${port} PING
+keys: "secret\r"
+
+-- askpass at a terminal, then the prompt --
+tty: all
+server: --requirepass secret
+args: --askpass -p ${port}
+keys: "secret\r"
+keys: "PING\r"
+keys: "quit\r"
+
+-- interrupted while waiting for a reply --
+tty: all
+args: -p ${port}
+keys: "BLPOP nolist 0\r"
+timeout: 1s
+
+-- interrupted while waiting for a reply, commands from stdin --
+stdin: BLPOP nolist 0
+args: -p ${port}
+timeout: 1s
+
+-- monitor at the prompt, interrupted --
+tty: all
+args: -p ${port}
+keys: "MONITOR\r"
+timeout: 1s
+
+-- subscribe at the prompt, then a key --
+tty: all
+args: -p ${port}
+keys: "SUBSCRIBE ch\r"
+keys: "x"
+keys: "PING\r"
+keys: "quit\r"
+
+-- subscribe at the prompt, interrupted --
+tty: all
+args: -p ${port}
+keys: "SUBSCRIBE ch\r"
+timeout: 1s
+
+-- connect to another port --
+tty: all
+args: -p ${port}
+keys: "connect 127.0.0.1 1\r"
+keys: "PING\r"
+keys: "quit\r"
+
+-- connect with the wrong number of arguments --
+tty: all
+args: -p ${port}
+keys: "connect 127.0.0.1\r"
+keys: "quit\r"
+
+-- clear --
+tty: all
+args: -p ${port}
+keys: "clear\r"
+keys: "quit\r"
+
+-- exit --
+tty: all
+args: -p ${port}
+keys: "exit\r"
+
+-- ctrl-c at the prompt --
+tty: all
+args: -p ${port}
+keys: "PI\x03"
+
+-- ctrl-d deletes --
+tty: all
+args: -p ${port}
+keys: "PINGX"
+keys: "\x1b[D"
+keys: "\x04"
+keys: "\r"
+keys: "quit\r"
+
+-- ctrl-u, ctrl-k, ctrl-w, ctrl-t --
+tty: all
+args: -p ${port}
+keys: "SET k abc def"
+keys: "\x17"
+keys: "\x01\x06\x06\x06\x14"
+keys: "\x05\x15"
+keys: "ECHO hi\x01\x06\x06\x0b"
+keys: "\x15ECHO done\r"
+keys: "quit\r"
+
+-- home and end keys --
+tty: all
+args: -p ${port}
+keys: "CHO x"
+keys: "\x1b[H"
+keys: "E"
+keys: "\x1b[F"
+keys: "y\r"
+keys: "quit\r"
+
+-- the delete key --
+tty: all
+args: -p ${port}
+keys: "PINGG"
+keys: "\x1b[D"
+keys: "\x1b[3~"
+keys: "\r"
+keys: "quit\r"
+
+-- ctrl-p and ctrl-n --
+tty: all
+args: -p ${port}
+keys: "ECHO one\r"
+keys: "ECHO two\r"
+keys: "\x10"
+keys: "\x10"
+keys: "\x0e"
+keys: "\r"
+keys: "quit\r"
+
+-- ctrl-l clears the screen --
+tty: all
+args: -p ${port}
+keys: "PING"
+keys: "\x0c"
+keys: "\r"
+keys: "quit\r"
+
+-- completion cycles and escape --
+tty: all
+args: -p ${port}
+keys: "hget\t"
+keys: "\t"
+keys: "\t"
+keys: "\x1b[A"
+keys: "\x15quit\r"
+
+-- completion of help topics --
+tty: all
+args: -p ${port}
+keys: "help @hyper\t"
+keys: "\r"
+keys: "quit\r"
+
+-- completion of nothing beeps --
+tty: all
+args: -p ${port}
+keys: "zzzz\t"
+keys: "\x15quit\r"
+
+-- a long line wraps --
+tty: all
+args: -p ${port}
+keys: "ECHO aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\r"
+keys: "quit\r"
+
+-- a long line edited in the middle --
+tty: all
+args: -p ${port}
+keys: "ECHO aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+keys: "\x01\x06\x06\x06\x06\x06"
+keys: "X"
+keys: "\x05\r"
+keys: "quit\r"
+
+-- hints for a command and its arguments --
+tty: all
+args: -p ${port}
+keys: "GETEX "
+keys: "k "
+keys: "EX "
+keys: "10"
+keys: "\x15quit\r"
+
+-- set nohints, then hints --
+tty: all
+args: -p ${port}
+keys: ":set nohints\r"
+keys: "GET "
+keys: "\x15:set hints\r"
+keys: "GET "
+keys: "\x15quit\r"
+
+-- an unknown preference --
+tty: all
+args: -p ${port}
+keys: ":set nosuch\r"
+keys: ":nosuch\r"
+keys: "quit\r"
+
+-- the rc file with an unknown preference --
+tty: all
+put: .redisclirc ":set nosuch"
+args: -p ${port}
+keys: "quit\r"
+
+-- the rc file elsewhere --
+tty: all
+put: myrc :set nohints
+env: REDISCLI_RCFILE=${home}/myrc
+args: -p ${port}
+keys: "GET "
+keys: "\x15quit\r"
+
+-- a sensitive command is not in the history --
+tty: all
+args: -p ${port}
+keys: "AUTH x\r"
+keys: "PING\r"
+keys: "quit\r"
+file: .rediscli_history
+
+-- invalid arguments go to the history --
+tty: all
+args: -p ${port}
+keys: "ECHO \"unterminated\r"
+keys: "quit\r"
+file: .rediscli_history
+
+-- an empty line --
+tty: all
+args: -p ${port}
+keys: "\r"
+keys: "   \r"
+keys: "quit\r"
+file: .rediscli_history
+
+-- the history keeps 100 lines --
+tty: all
+put: .rediscli_history "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n"
+args: -p ${port}
+keys: "PING\r"
+keys: "quit\r"
+file: .rediscli_history
+
+-- no HOME --
+tty: all
+env: HOME=
+args: -p ${port}
+keys: "PING\r"
+keys: "quit\r"
+
+-- the prompt on a Unix socket --
+tty: all
+args: -s ${sock}
+keys: "SELECT 3\r"
+keys: "quit\r"
+
+-- the prompt with a database --
+tty: all
+args: -p ${port} -n 5
+keys: "PING\r"
+keys: "quit\r"
+
+-- a transaction, discarded --
+tty: all
+args: -p ${port}
+keys: "SELECT 1\r"
+keys: "MULTI\r"
+keys: "SELECT 2\r"
+keys: "DISCARD\r"
+keys: "quit\r"
+
+-- a transaction that fails --
+tty: all
+args: -p ${port}
+keys: "MULTI\r"
+keys: "NOSUCH\r"
+keys: "EXEC\r"
+keys: "quit\r"
+
+-- reset --
+tty: all
+args: -p ${port}
+keys: "SELECT 4\r"
+keys: "RESET\r"
+keys: "quit\r"
+
+-- hello 3 at the prompt --
+tty: all
+args: -p ${port}
+keys: "HELLO 3\r"
+keys: "HGETALL nohash\r"
+keys: "quit\r"
+mask: \(integer\) \d+\r\n(\s+\d+# "mode")
+
+-- shutdown at the prompt --
+tty: all
+args: -p ${port}
+keys: "SHUTDOWN NOSAVE\r"
+keys: "PING\r"
+keys: "quit\r"
+
+-- a command that takes time --
+tty: all
+args: -p ${port}
+keys: "DEBUG SLEEP 0.6\r"
+keys: "quit\r"
+mask: \(\d\.\d\ds\)
+
+-- restart outside the debugger --
+tty: all
+args: -p ${port}
+keys: "restart\r"
+keys: "quit\r"
+
+-- a password at the prompt --
+tty: all
+server: --requirepass secret
+args: -p ${port}
+keys: "PING\r"
+keys: "AUTH secret\r"
+keys: "PING\r"
+keys: "quit\r"
+
+-- the lua debugger at a terminal --
+tty: all
+put: s.lua "local a = 1\nreturn a\n"
+args: -p ${port} --ldb --eval s.lua
+keys: "s\r"
+keys: "p\r"
+keys: "c\r"
+keys: "quit\r"

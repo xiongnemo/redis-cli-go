@@ -114,6 +114,7 @@ args: --cluster check 127.0.0.1:${port1}
 
 -- --cluster fix of an open slot --
 sort: stdout
+mask: migration task [0-9a-f]{40}
 nodes: 3
 cluster: 3 0
 setup: CLUSTER SETSLOT 7 MIGRATING 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
@@ -192,6 +193,7 @@ args: --cluster rebalance 127.0.0.1:${port1} --cluster-weight nosuch=2
 
 -- --cluster reshard --
 sort: stdout
+mask: migration task [0-9a-f]{40}
 nodes: 3
 cluster: 3 0
 setup: SET b 1
@@ -206,19 +208,23 @@ args: --cluster reshard 127.0.0.1:${port1} --cluster-to nosuch --cluster-slots 1
 
 -- --cluster reshard from all --
 sort: stdout
+mask: migration task [0-9a-f]{40}
 nodes: 3
 cluster: 3 0
 args: --cluster reshard 127.0.0.1:${port1} --cluster-from all --cluster-to 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe --cluster-slots 4 --cluster-yes
 
+# Answers on a pipe hang the real one: its first read takes more than the
+# line, and getchar() then swallows the rest into stdio's buffer.
 -- --cluster reshard, asking --
-sort: stdout
+tty: all
 nodes: 3
 cluster: 3 0
-stdin: 3
-stdin: 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
-stdin: all
-stdin: yes
 args: --cluster reshard 127.0.0.1:${port1}
+keys: "3\r"
+keys: "2dbf44a68b77b15bfa5bc3d66c97892a57402bbe\r"
+keys: "all\r"
+keys: "yes\r"
+mask: migration task [0-9a-f]{40}
 
 -- --cluster del-node of a node with slots --
 shared: yes
@@ -239,17 +245,19 @@ args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1}
 
 -- --cluster add-node --
 sort: stdout
+mask: migration task [0-9a-f]{40}
 nodes: 4
 cluster: 3 0
 args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1}
-mask: (?m)^\.+$
+mask: Waiting for the cluster to join\n\.*\n
 
 -- --cluster add-node as a replica --
 sort: stdout
+mask: migration task [0-9a-f]{40}
 nodes: 4
 cluster: 3 0
 args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1} --cluster-slave --cluster-master-id 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
-mask: (?m)^\.+$
+mask: Waiting for the cluster to join\n\.*\n
 
 -- --cluster add-node as a replica of an unknown master --
 shared: yes
@@ -261,7 +269,7 @@ args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1} --cluster-slave -
 sort: stdout
 nodes: 3
 args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2} 127.0.0.1:${port3} --cluster-yes
-mask: (?m)^\.+$
+mask: Waiting for the cluster to join\n\.*\n
 
 -- --cluster create, declined --
 nodes: 3
