@@ -4,7 +4,29 @@
 options, output, exit codes and interactive mode, in one static binary for
 Linux, macOS, Windows and the BSDs.
 
-**Status:** skeleton. Only `redis-cli-go --version` works so far.
+It is compared, case by case, with the `redis-cli` of Redis 8.12.0 (see
+AGENTS.md, "Testing").
+
+**Status:** the options and their errors, `--help`, URIs and
+`REDISCLI_AUTH`; commands from the command line and from stdin, every reply
+type of RESP2 and RESP3 in each output format (`--raw`, `--csv`, `--json`,
+`--quoted-json`), `-r`, `-i`, `-x`, `-X`, MONITOR and SUBSCRIBE; TCP, Unix
+sockets and TLS; and the interactive mode (line editing, hints, completion,
+`help`, history in `~/.rediscli_history`, `~/.redisclirc`) behave as
+Redis's own. Still to come: `--stat`, `--latency*`, `--bigkeys`,
+`--memkeys`, `--keystats`, `--hotkeys`, `--pipe`, `--rdb`, `--replica`,
+`--lru-test`, `--vset-recall`, `--eval` with `--ldb`, and `--cluster`; for
+now they say they are not written yet.
+
+Differences you may notice:
+
+- `--version` (and the first line of `--help`, and `help`) give this
+  program's version, not Redis's.
+- Without a server that answers `COMMAND DOCS`, help, hints and completion
+  know the commands of Redis 7.2, not those added since.
+- TLS is Go's, not OpenSSL: `--tls-ciphers` knows the common OpenSSL names
+  only, `--tls-ciphersuites` cannot change TLS 1.3's suites, and a failed
+  handshake is worded differently.
 
 ## The command is `redis-cli-go`
 

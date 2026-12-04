@@ -6,6 +6,7 @@ package cli
 
 import (
 	"bufio"
+	"math/rand"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -197,6 +198,17 @@ type CLI struct {
 	sigHandler func()
 
 	forceCancelLoop atomicBool
+
+	clusterState *clusterManagerState
+	random       *rand.Rand
+}
+
+// rng is the C library's rand(), seeded once.
+func (c *CLI) rng() *rand.Rand {
+	if c.random == nil {
+		c.random = rand.New(rand.NewSource(time.Now().UnixNano()))
+	}
+	return c.random
 }
 
 // exitCode is panicked by exit and recovered by Main.

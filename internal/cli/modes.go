@@ -143,10 +143,8 @@ type typeinfo struct {
 // same, so this is Sprintf.
 func cfmt(format string, a ...any) string { return fmt.Sprintf(format, a...) }
 
-// The order the real one lists the types in (its dict's order).
-var bigkeysOrder = []string{"hash", "list", "stream", "string", "bitmap", "set", "zset"}
 
-func (c *CLI) getKeyTypes(types map[string]*typeinfo, order *[]string, keys *hiredis.Reply) []*typeinfo {
+func (c *CLI) getKeyTypes(types *rdict[*typeinfo], keys *hiredis.Reply) []*typeinfo {
 	for _, k := range keys.Element {
 		c.ctx.AppendCommand("TYPE", k.Str)
 	}
@@ -165,11 +163,13 @@ func (c *CLI) getKeyTypes(types map[string]*typeinfo, order *[]string, keys *hir
 			c.exit(1)
 		}
 		name := cstr(reply.Str)
-		t := types[name]
-		if t == nil && name != "none" {
+		var t *typeinfo
+		if e, ok := types.Find(name); ok {
+			t = e.val
+		} else if name != "none" {
+			// Module types, but not keys deleted since SCAN.
 			t = &typeinfo{name: name, sizeunit: "?"}
-			types[name] = t
-			*order = append(*order, name)
+			types.Add(name, t)
 		}
 		out[i] = t
 	}
@@ -212,17 +212,22 @@ func (c *CLI) getKeySizes(keys *hiredis.Reply, types []*typeinfo, memkeys bool, 
 	return sizes
 }
 
-func newTypes() (map[string]*typeinfo, []string) {
-	types := map[string]*typeinfo{
-		"string": {name: "string", sizecmd: "STRLEN", sizeunit: "bytes"},
-		"list":   {name: "list", sizecmd: "LLEN", sizeunit: "items"},
-		"set":    {name: "set", sizecmd: "SCARD", sizeunit: "members"},
-		"hash":   {name: "hash", sizecmd: "HLEN", sizeunit: "fields"},
-		"zset":   {name: "zset", sizecmd: "ZCARD", sizeunit: "members"},
-		"stream": {name: "stream", sizecmd: "XLEN", sizeunit: "entries"},
-		"bitmap": {name: "bitmap", sizecmd: "BITCOUNT", sizeunit: "set bits"},
+// newTypes is the type table of --bigkeys and --memkeys, in the order the
+// real one adds its types.
+func newTypes() *rdict[*typeinfo] {
+	types := newRdict[*typeinfo]()
+	for _, t := range []*typeinfo{
+		{name: "string", sizecmd: "STRLEN", sizeunit: "bytes"},
+		{name: "list", sizecmd: "LLEN", sizeunit: "items"},
+		{name: "set", sizecmd: "SCARD", sizeunit: "members"},
+		{name: "hash", sizecmd: "HLEN", sizeunit: "fields"},
+		{name: "zset", sizecmd: "ZCARD", sizeunit: "members"},
+		{name: "stream", sizecmd: "XLEN", sizeunit: "entries"},
+		{name: "bitmap", sizecmd: "BITCOUNT", sizeunit: "set bits"},
+	} {
+		types.Add(t.name, t)
 	}
-	return types, append([]string(nil), bigkeysOrder...)
+	return types
 }
 
 // findBigKeys is --bigkeys and --memkeys.
@@ -231,7 +236,7 @@ func (c *CLI) findBigKeys(memkeys bool, samples uint) {
 	var it uint64
 	var scanLoops uint64
 	var pct float64
-	types, order := newTypes()
+	types := newTypes()
 
 	c.installSigInt(c.longStatLoopModeStop)
 	totalKeys := c.getDbSize()
@@ -251,7 +256,7 @@ func (c *CLI) findBigKeys(memkeys bool, samples uint) {
 		reply := c.sendScan(&it)
 		scanLoops++
 		keys := reply.Element[1]
-		kt := c.getKeyTypes(types, &order, keys)
+		kt := c.getKeyTypes(types, keys)
 		sizes := c.getKeySizes(keys, kt, memkeys, samples)
 		for i, k := range keys.Element {
 			t := kt[i]
@@ -291,15 +296,13 @@ func (c *CLI) findBigKeys(memkeys bool, samples uint) {
 		avg = float64(totlen) / float64(sampled)
 	}
 	c.printf("Total key length in bytes is %d (avg len %.2f)\n\n", totlen, avg)
-	for _, name := range order {
-		t := types[name]
+	types.Each(func(_ string, t *typeinfo) {
 		if t.biggestKey != nil {
 			c.printf("Biggest %6s found %s has %d %s\n", t.name, cstr(*t.biggestKey), t.biggest, unit(t))
 		}
-	}
+	})
 	c.printf("\n")
-	for _, name := range order {
-		t := types[name]
+	types.Each(func(_ string, t *typeinfo) {
 		share, size := 0.0, 0.0
 		if sampled != 0 {
 			share = 100 * float64(t.count) / float64(sampled)
@@ -309,7 +312,7 @@ func (c *CLI) findBigKeys(memkeys bool, samples uint) {
 		}
 		c.printf("%d %ss with %d %s (%s%% of keys, avg size %.2f)\n",
 			t.count, t.name, t.totalsize, unit(t), pct052(share), size)
-	}
+	})
 	c.exit(0)
 }
 

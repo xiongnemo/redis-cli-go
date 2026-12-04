@@ -162,15 +162,20 @@ func (c *CLI) tlsConfig() (*tls.Config, string) {
 // failed (an empty one when the handshake did, which leaves the error in
 // the context).
 func (c *CLI) cliSecureConnection(ctx *hiredis.Context) (string, bool) {
+	host := c.cfg.connInfo.hostip
+	if !c.useTCP() {
+		host = ""
+	}
+	return c.cliSecureConnectionTo(ctx, host)
+}
+
+// cliSecureConnectionTo is cliSecureConnection for a connection to host.
+func (c *CLI) cliSecureConnectionTo(ctx *hiredis.Context, host string) (string, bool) {
 	cfg, errText := c.tlsConfig()
 	if errText != "" {
 		return errText, false
 	}
 	s := c.cfg.ssl
-	host := c.cfg.connInfo.hostip
-	if !c.useTCP() {
-		host = ""
-	}
 	cfg.ServerName = s.sni
 	identities := []string{}
 	switch {

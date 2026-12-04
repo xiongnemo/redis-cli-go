@@ -28,6 +28,14 @@ the same way.
   - Without a server that answers `COMMAND DOCS` (not connected, or an old
     server), help, hints and completion know Redis 7.2's commands only (see
     "Licensing").
+  - TLS is Go's crypto/tls, not OpenSSL: `--tls-ciphers` takes the OpenSSL
+    names of the suites Go has (others are an error), `--tls-ciphersuites`
+    is checked but cannot change TLS 1.3's suites, `--tls-groups` knows
+    X25519, the NIST curves and X25519MLKEM768, and a failed handshake reads
+    "SSL_connect failed: " with the nearest OpenSSL reason (for instance
+    "certificate verify failed"), not always the same words.
+  - Errors read as glibc words them (Linux's), on every system, as the
+    reference prints them on Linux.
 
 ## Per-user files
 
