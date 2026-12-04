@@ -7,17 +7,19 @@ Linux, macOS, Windows and the BSDs.
 It is compared, case by case, with the `redis-cli` of Redis 8.12.0 (see
 AGENTS.md, "Testing").
 
-**Status:** the options and their errors, `--help`, URIs and
-`REDISCLI_AUTH`; commands from the command line and from stdin, every reply
-type of RESP2 and RESP3 in each output format (`--raw`, `--csv`, `--json`,
-`--quoted-json`), `-r`, `-i`, `-x`, `-X`, MONITOR and SUBSCRIBE; TCP, Unix
-sockets and TLS; and the interactive mode (line editing, hints, completion,
-`help`, history in `~/.rediscli_history`, `~/.redisclirc`) behave as
-Redis's own. Still to come: `--stat`, `--latency*`, `--bigkeys`,
-`--memkeys`, `--keystats`, `--hotkeys`, `--pipe`, `--rdb`, `--replica`,
-`--lru-test`, `--vset-recall`, `--eval` with `--ldb`, and `--cluster`; for
-now they say they are not written yet.
-
+**Status:** everything redis-cli does behaves as Redis's own: the options
+and their errors, `--help`, URIs and `REDISCLI_AUTH`; commands from the
+command line and from stdin, every reply type of RESP2 and RESP3 in each
+output format (`--raw`, `--csv`, `--json`, `--quoted-json`), `-r`, `-i`,
+`-x`, `-X`, MONITOR and SUBSCRIBE; TCP, Unix sockets and TLS; the
+interactive mode (line editing, hints, completion, `help`, history in
+`~/.rediscli_history`, `~/.redisclirc`); the special modes (`--scan`,
+`--bigkeys`, `--memkeys`, `--keystats`, `--hotkeys`, `--pipe`, `--rdb`,
+`--functions-rdb`, `--replica`, `--eval` and `--ldb`, `--stat`,
+`--latency*`, `--intrinsic-latency`, `--lru-test`, `--vset-recall`); and the
+`--cluster` manager, with 8.12's atomic slot migration where the servers
+have it and slot by slot where they do not. It is checked against servers
+of 8.12, 7.2 and 6.2, on Linux and (the terminal) on macOS.
 Differences you may notice:
 
 - `--version` (and the first line of `--help`, and `help`) give this
@@ -27,6 +29,8 @@ Differences you may notice:
 - TLS is Go's, not OpenSSL: `--tls-ciphers` knows the common OpenSSL names
   only, `--tls-ciphersuites` cannot change TLS 1.3's suites, and a failed
   handshake is worded differently.
+- System errors ("Connection refused") read as on Linux everywhere, glibc's
+  words, where Redis's own uses its system's.
 
 ## The command is `redis-cli-go`
 

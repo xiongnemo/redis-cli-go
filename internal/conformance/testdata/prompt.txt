@@ -32,14 +32,29 @@ keys: "MONITOR\r"
 interrupt:
 keys: "PING\r"
 keys: "quit\r"
+mask: \(\d+\.\d\ds\)
 
+# While it waits for messages, the terminal is not raw: it turns a return
+# typed with the key that ends the wait into a newline, which the prompt
+# then takes as a character, not as the end of the line. So the first key
+# goes alone, as a person types it.
 -- subscribe at the prompt, then a key --
 tty: all
 args: -p ${port}
 keys: "SUBSCRIBE ch\r"
 keys: "x"
 keys: "PING\r"
-keys: "quit\r"
+keys: "q"
+keys: "uit\r"
+mask: \(\d+\.\d\ds\)
+
+-- subscribe at the prompt, a key with return --
+tty: all
+args: -p ${port}
+keys: "SUBSCRIBE ch\r"
+keys: "PING\r"
+keys: "\x15quit\x0d"
+timeout: 3s
 
 -- subscribe at the prompt, interrupted --
 tty: all
@@ -48,6 +63,7 @@ keys: "SUBSCRIBE ch\r"
 interrupt:
 keys: "PING\r"
 keys: "quit\r"
+mask: \(\d+\.\d\ds\)
 
 -- connect to another port --
 tty: all

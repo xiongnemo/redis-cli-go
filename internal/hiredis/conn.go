@@ -146,14 +146,21 @@ func (c *Context) connectTCP() {
 	}
 	var lastErr error
 	for _, ip := range ips {
-		d := net.Dialer{Timeout: c.opts.ConnectTimeout, KeepAlive: -1}
-		conn, err := d.Dial("tcp", net.JoinHostPort(ip.String(), strconv.Itoa(c.port)))
+		conn, err := dialTCP(ip, c.port, c.opts.ConnectTimeout)
 		if err != nil {
-			if isTimeout(err) {
+			var pe *prefixedError
+			var se *socketError
+			switch {
+			case errors.As(err, &pe):
+				c.setErrno(ErrIO, pe.prefix, pe.err)
+				return
+			case errors.As(err, &se):
+				lastErr = se.err
+				continue
+			case isTimeout(err):
 				c.setErrno(ErrIO, "", libc.ETIMEDOUT)
 				return
-			}
-			if libc.ErrnoOf(err) == libc.EHOSTUNREACH {
+			case libc.ErrnoOf(err) == libc.EHOSTUNREACH:
 				lastErr = err
 				continue
 			}

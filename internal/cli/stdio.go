@@ -1,10 +1,16 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 )
+
+// lineByLine is whether the C library flushes a line buffered stream at
+// each newline (the BSDs, macOS) or at the last one written (glibc).
+var lineByLine = runtime.GOOS != "linux" && runtime.GOOS != "windows"
 
 // cfile is a C stdio output stream: a terminal's is line buffered, anything
 // else is fully buffered, stderr is not buffered at all. What reaches the
@@ -33,6 +39,20 @@ func (c *cfile) write(p []byte) {
 	if c.none {
 		c.f.Write(p)
 		return
+	}
+	if c.line && lineByLine {
+		// The BSDs' stdio (macOS's) writes a line buffered stream a line
+		// at a time; their terminals' ONLCR doubles the CR of a newline
+		// that a longer write(2) is cut short at.
+		for {
+			i := bytes.IndexByte(p, '\n')
+			if i < 0 {
+				break
+			}
+			c.buf = append(c.buf, p[:i+1]...)
+			c.flushLocked()
+			p = p[i+1:]
+		}
 	}
 	c.buf = append(c.buf, p...)
 	if c.line {
