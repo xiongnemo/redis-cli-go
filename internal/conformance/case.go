@@ -38,6 +38,9 @@ type Case struct {
 	// not change them: a server's own order (a cluster node's list of the
 	// others) is then the same for both.
 	Shared bool
+	// TLS has the server speak TLS only, with the harness's certificates;
+	// TLSAuth also has it ask clients for theirs.
+	TLS, TLSAuth bool
 	// SortStdout and SortTerminal compare those lines whatever their
 	// order.
 	SortStdout   bool
@@ -232,6 +235,15 @@ func (c *Case) set(key, value string) error {
 		default:
 			return fmt.Errorf("stdout or terminal")
 		}
+	case "tls":
+		switch value {
+		case "yes":
+			c.TLS = true
+		case "auth":
+			c.TLS, c.TLSAuth = true, true
+		default:
+			return fmt.Errorf("yes, or auth for client certificates too")
+		}
 	case "interrupt":
 		// SIGINT, as a step between keys (once the terminal is quiet).
 		if value != "" {
@@ -273,6 +285,8 @@ func (c *Case) check() error {
 		return fmt.Errorf("stdin is the terminal, so it takes keys, not stdin")
 	case c.NoServer && (len(c.Setup) > 0 || len(c.Server) > 0):
 		return fmt.Errorf("server: none, yet setup or server arguments")
+	case c.TLS && (c.NoServer || c.Nodes > 0):
+		return fmt.Errorf("tls is for the one server")
 	case c.NoServer && c.Nodes > 0:
 		return fmt.Errorf("server: none, yet nodes")
 	case c.Masters > 0 && c.Nodes < c.Masters*(c.Replicas+1):

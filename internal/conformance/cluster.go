@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,7 +34,7 @@ func (h *harness) nodePorts(index int) []int {
 // query sends one command and returns its reply's text: a simple or bulk
 // string, or an integer.
 func (s *server) query(args ...string) (string, error) {
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.port)), time.Second)
+	conn, err := s.dial()
 	if err != nil {
 		return "", err
 	}

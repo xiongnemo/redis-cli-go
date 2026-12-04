@@ -67,6 +67,13 @@ const (
 // check runs both sides of a case and judges it.
 func (h *harness) check(index int, c *Case, self bool, reportDir string) (outcome, string) {
 	p := h.place(index)
+	if c.TLS {
+		certs, err := h.certs()
+		if err != nil {
+			return failed, fmt.Sprintf("the certificates: %v", err)
+		}
+		p.certs = certs
+	}
 	if c.Shared {
 		stop, err := h.startServers(c, p)
 		if err != nil {

@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -45,6 +46,8 @@ var opensslCiphers = map[string]uint16{
 	"AES256-SHA":                    tls.TLS_RSA_WITH_AES_256_CBC_SHA,
 }
 
+var hashName = regexp.MustCompile(`^[0-9a-f]{8}\.[0-9]+$`)
+
 var tls13Suites = map[string]bool{
 	"TLS_AES_128_GCM_SHA256":       true,
 	"TLS_AES_256_GCM_SHA384":       true,
@@ -81,6 +84,11 @@ func (c *CLI) tlsConfig() (*tls.Config, string) {
 			if entries, err := os.ReadDir(s.cacertdir); err == nil {
 				ok = ok || s.cacert == ""
 				for _, e := range entries {
+					// OpenSSL's CApath finds a CA by the hash of its name, in
+					// files c_rehash names <hash>.<n>; others it never reads.
+					if !hashName.MatchString(e.Name()) {
+						continue
+					}
 					if pem, err := os.ReadFile(filepath.Join(s.cacertdir, e.Name())); err == nil {
 						pool.AppendCertsFromPEM(pem)
 					}

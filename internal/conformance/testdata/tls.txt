@@ -1,0 +1,78 @@
+# TLS: the harness makes a CA (${cacert}), a server certificate for
+# 127.0.0.1 and localhost, and a client one (${cert}, ${key}), and starts
+# the server speaking TLS only. OpenSSL's words for a failed handshake are
+# not always Go's (AGENTS.md, "Goal"): the failing cases are the ones
+# whose words are the same.
+
+-- tls --
+tls: yes
+args: --tls --cacert ${cacert} -p ${port} PING
+
+-- tls to localhost --
+tls: yes
+args: --tls --cacert ${cacert} -h localhost -p ${port} PING
+
+-- tls, insecure --
+tls: yes
+args: --tls --insecure -p ${port} PING
+
+-- tls with a CA directory --
+tls: yes
+args: --tls --cacertdir ${tlsdir} -p ${port} PING
+
+-- tls without the CA --
+tls: yes
+args: --tls -p ${port} PING
+
+-- tls, the wrong name --
+tls: yes
+args: --tls --cacert ${cacert} --sni nosuch.example -p ${port} PING
+
+-- tls, the wrong name not checked --
+tls: yes
+args: --tls --cacert ${cacert} --sni nosuch.example --no-verify-hostname -p ${port} PING
+
+-- tls, an expected peer name --
+tls: yes
+args: --tls --cacert ${cacert} --tls-expected-peer-name "other localhost" -p ${port} PING
+
+-- tls, an expected peer name that is not it --
+tls: yes
+args: --tls --cacert ${cacert} --tls-expected-peer-name "other.example" -p ${port} PING
+
+-- tls with a client certificate --
+tls: auth
+args: --tls --cacert ${cacert} --cert ${cert} --key ${key} -p ${port} PING
+
+-- tls by URI --
+tls: yes
+args: --cacert ${cacert} -u rediss://127.0.0.1:${port} PING
+
+-- tls, a reply to a terminal --
+tls: yes
+tty: stdout
+setup: RPUSH l a b
+args: --tls --cacert ${cacert} -p ${port} LRANGE l 0 -1
+
+-- tls at the prompt --
+tls: yes
+tty: all
+args: --tls --cacert ${cacert} -p ${port}
+keys: "PING\r"
+keys: "quit\r"
+
+-- tls with ciphers --
+tls: yes
+args: --tls --cacert ${cacert} --tls-ciphers ECDHE-ECDSA-AES128-GCM-SHA256 -p ${port} PING
+
+-- tls with groups --
+tls: yes
+args: --tls --cacert ${cacert} --tls-groups X25519 -p ${port} PING
+
+-- tls with a CA that is not there --
+tls: yes
+args: --tls --cacert ${home}/nosuch.crt -p ${port} PING
+
+-- tls with a client certificate that is not there --
+tls: yes
+args: --tls --cacert ${cacert} --cert ${home}/nosuch.crt --key ${key} -p ${port} PING

@@ -3,6 +3,7 @@ package conformance
 import (
 	"bufio"
 	"bytes"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -22,15 +23,23 @@ type server struct {
 	log     string
 	exited  chan struct{}
 	waitErr error
+	// tlsConfig is set for a server that speaks TLS.
+	tlsConfig *tls.Config
 }
 
 // startServer starts redis-server on port and sock, keeping its files in
 // dir, and returns once it answers PING.
 func startServer(bin, dir string, port int, sock string, extra []string) (*server, error) {
+	return startServerTLS(bin, dir, port, sock, extra, nil)
+}
+
+// startServerTLS is startServer for a server that speaks TLS (tlsConfig
+// not nil), the harness's connections to it using tlsConfig.
+func startServerTLS(bin, dir string, port int, sock string, extra []string, tlsConfig *tls.Config) (*server, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	s := &server{port: port, log: filepath.Join(dir, "server.log"), exited: make(chan struct{})}
+	s := &server{port: port, log: filepath.Join(dir, "server.log"), exited: make(chan struct{}), tlsConfig: tlsConfig}
 	args := []string{
 		"--port", strconv.Itoa(port),
 		"--bind", "127.0.0.1", "-::1",
@@ -80,7 +89,7 @@ func (s *server) ping() error {
 // send runs commands on one connection, as setup does. An error reply is
 // an error.
 func (s *server) send(commands [][]string) error {
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.port)), time.Second)
+	conn, err := s.dial()
 	if err != nil {
 		return err
 	}
@@ -197,4 +206,14 @@ func settleRehash(port int) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// dial connects to the server, over TLS when it speaks it.
+func (s *server) dial() (net.Conn, error) {
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(s.port))
+	if s.tlsConfig != nil {
+		d := &net.Dialer{Timeout: time.Second}
+		return tls.DialWithDialer(d, "tcp", addr, s.tlsConfig)
+	}
+	return net.DialTimeout("tcp", addr, time.Second)
 }

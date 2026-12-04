@@ -68,6 +68,7 @@ type place struct {
 	home  string
 	data  string // the server's
 	nodes []int  // cluster nodes' ports
+	certs *certs // the TLS files
 }
 
 func (h *harness) place(index int) place {
@@ -89,13 +90,18 @@ type result struct {
 	files          map[string][]byte // nil: no such file
 }
 
-// replacer expands ${port}, ${sock}, ${home} and ${port1}... for p.
+// replacer expands ${port}, ${sock}, ${home}, ${port1}... and the TLS
+// files' ${cacert}, ${cert} (the client's) and ${key} for p.
 func (c *Case) replacer(p place) *strings.Replacer {
 	port := p.port
 	if c.Nodes > 0 {
 		port = p.nodes[0]
 	}
 	pairs := []string{"${port}", strconv.Itoa(port), "${sock}", p.sock, "${home}", p.home}
+	if p.certs != nil {
+		pairs = append(pairs, "${cacert}", p.certs.caCert, "${cert}", p.certs.clientCert, "${key}", p.certs.clientKey,
+			"${tlsdir}", p.certs.dir)
+	}
 	for k, np := range p.nodes {
 		pairs = append(pairs, "${port"+strconv.Itoa(k+1)+"}", strconv.Itoa(np))
 	}
@@ -165,6 +171,23 @@ func (h *harness) startServers(c *Case, p place) (stop func(), err error) {
 				target, cmd = nodes[k-1], cmd[1:]
 			}
 			if err := target.send([][]string{expand(x, cmd)}); err != nil {
+				return nil, fmt.Errorf("setup: %w", err)
+			}
+		}
+	case c.TLS:
+		cfg, err := p.certs.clientConfig()
+		if err != nil {
+			return nil, err
+		}
+		args := append(p.certs.tlsArgs(p.port, c.TLSAuth), expand(x, c.Server)...)
+		srv, err := startServerTLS(h.server, p.data, p.port, p.sock, args, cfg)
+		if err != nil {
+			return nil, err
+		}
+		stop = srv.stop
+		for _, cmd := range c.Setup {
+			if err := srv.send([][]string{expand(x, cmd)}); err != nil {
+				srv.stop()
 				return nil, fmt.Errorf("setup: %w", err)
 			}
 		}
