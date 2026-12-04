@@ -63,19 +63,21 @@ func newHarness(refDir, ours string) (*harness, error) {
 
 // A place is where one case runs: the same for both of its runs.
 type place struct {
-	port int
-	sock string
-	home string
-	data string // the server's
+	port  int
+	sock  string
+	home  string
+	data  string // the server's
+	nodes []int  // cluster nodes' ports
 }
 
 func (h *harness) place(index int) place {
 	dir := filepath.Join(h.root, strconv.Itoa(index))
 	return place{
-		port: basePort + index,
-		sock: filepath.Join(dir, "redis.sock"),
-		home: filepath.Join(dir, "home"),
-		data: filepath.Join(dir, "data"),
+		port:  basePort + index,
+		sock:  filepath.Join(dir, "redis.sock"),
+		home:  filepath.Join(dir, "home"),
+		data:  filepath.Join(dir, "data"),
+		nodes: h.nodePorts(index),
 	}
 }
 
@@ -89,7 +91,15 @@ type result struct {
 
 // run runs c through cli at p, with a fresh home and a fresh server.
 func (h *harness) run(c *Case, cli string, p place) (*result, error) {
-	x := strings.NewReplacer("${port}", strconv.Itoa(p.port), "${sock}", p.sock, "${home}", p.home)
+	port := p.port
+	if c.Nodes > 0 {
+		port = p.nodes[0]
+	}
+	pairs := []string{"${port}", strconv.Itoa(port), "${sock}", p.sock, "${home}", p.home}
+	for k, np := range p.nodes {
+		pairs = append(pairs, "${port"+strconv.Itoa(k+1)+"}", strconv.Itoa(np))
+	}
+	x := strings.NewReplacer(pairs...)
 	for _, dir := range []string{p.home, p.data} {
 		if err := os.RemoveAll(dir); err != nil {
 			return nil, err
@@ -107,7 +117,33 @@ func (h *harness) run(c *Case, cli string, p place) (*result, error) {
 			return nil, err
 		}
 	}
-	if !c.NoServer {
+	switch {
+	case c.Nodes > 0:
+		nodes, err := h.startNodes(p, c.Nodes, expand(x, c.Server))
+		if err != nil {
+			return nil, err
+		}
+		defer stopAll(nodes)
+		if c.Masters > 0 {
+			if err := joinCluster(nodes[:c.Masters*(c.Replicas+1)], c.Masters, c.Replicas); err != nil {
+				return nil, fmt.Errorf("cluster: %w", err)
+			}
+		}
+		for _, cmd := range c.Setup {
+			// "@3 SET k v" runs on the third node; the first by default.
+			target := nodes[0]
+			if len(cmd) > 1 && strings.HasPrefix(cmd[0], "@") {
+				k, err := strconv.Atoi(cmd[0][1:])
+				if err != nil || k < 1 || k > len(nodes) {
+					return nil, fmt.Errorf("setup: no node %s", cmd[0])
+				}
+				target, cmd = nodes[k-1], cmd[1:]
+			}
+			if err := target.send([][]string{expand(x, cmd)}); err != nil {
+				return nil, fmt.Errorf("setup: %w", err)
+			}
+		}
+	case !c.NoServer:
 		srv, err := startServer(h.server, p.data, p.port, p.sock, expand(x, c.Server))
 		if err != nil {
 			return nil, err

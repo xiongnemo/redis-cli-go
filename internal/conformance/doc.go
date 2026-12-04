@@ -33,9 +33,18 @@
 //	env: NAME=value            an environment variable; repeatable
 //	put: .redisclirc :set nohints
 //	                           a file written in $HOME before the run
-//	setup: SET k v             a command sent to the server first; repeatable
+//	setup: SET k v             a command sent to the server first (to the
+//	                           first node, or "@3 SET k v" to the third);
+//	                           repeatable
 //	server: --maxmemory 1mb    more redis-server arguments; "none" for no
 //	                           server at all
+//	nodes: 3                   that many cluster-enabled servers instead of
+//	                           the one, on ${port1}, ${port2}, ... (${port}
+//	                           is the first), each with a fixed node ID
+//	                           (NodeID: the SHA-1 of "node1", ...)
+//	cluster: 3 1               join the first nodes into a cluster first:
+//	                           3 masters, the slots in even ranges, and 1
+//	                           replica each (nodes 4 to 6 here)
 //	mask: \d+ms                a regexp, replaced by <masked> everywhere
 //	                           before comparing; repeatable
 //	timeout: 2s                send SIGINT after this long. A case still
@@ -51,7 +60,8 @@
 // anything else is taken as written, and stdin and put add a newline to it.
 //
 // ${port}, ${sock} and ${home} expand, in every directive but mask, to the
-// case's server port, its Unix socket path and its $HOME. Both runs also get
-// HOME, TERM=xterm, LANG=C, TZ=UTC and a plain PATH, and nothing else from
-// the environment.
+// case's server port, its Unix socket path and its $HOME (and ${port1} to
+// ${port8} to the nodes' ports). Both runs get the same argv[0],
+// "redis-cli", and HOME, TERM=xterm, LANG=C, TZ=UTC and a plain PATH, and
+// nothing else from the environment.
 package conformance

@@ -1,0 +1,262 @@
+# Cluster mode (-c) and the cluster manager (--cluster), on clusters the
+# harness makes: "nodes" servers with fixed IDs, "cluster" masters and
+# replicas each, the masters' slots in even ranges. With 3 masters, node 1
+# serves 0-5460 (keys b, bar, k2, k3), node 2 5461-10921 (c, z) and node 3
+# 10922-16383 (a, d, e, foo, x, y).
+
+-- -c follows MOVED --
+nodes: 3
+cluster: 3 0
+setup: @3 SET a three
+args: -c -p ${port1} GET a
+
+-- without -c, MOVED is an error --
+nodes: 3
+cluster: 3 0
+args: -p ${port1} GET a
+
+-- without -c, MOVED is an error, to a terminal --
+tty: stdout
+nodes: 3
+cluster: 3 0
+args: -p ${port1} GET a
+
+-- -c, a key on the node asked --
+nodes: 3
+cluster: 3 0
+args: -c -p ${port1} SET b one
+
+-- -c interactively says where it goes --
+tty: all
+nodes: 3
+cluster: 3 0
+args: -c -p ${port1}
+keys: "SET a 1\r"
+keys: "GET c\r"
+keys: "GET b\r"
+keys: "quit\r"
+
+-- -c and -s --
+server: none
+args: -c -s /tmp/x.sock PING
+
+-- --cluster info --
+nodes: 3
+cluster: 3 0
+setup: SET b 1
+setup: @2 SET c 2
+setup: @2 SET z 3
+args: --cluster info 127.0.0.1:${port1}
+
+-- --cluster info with host and port apart --
+nodes: 3
+cluster: 3 0
+args: --cluster info 127.0.0.1 ${port2}
+
+-- --cluster info with replicas --
+nodes: 6
+cluster: 3 1
+args: --cluster info 127.0.0.1:${port1}
+
+-- --cluster check --
+nodes: 3
+cluster: 3 0
+args: --cluster check 127.0.0.1:${port1}
+
+-- --cluster check with replicas --
+nodes: 6
+cluster: 3 1
+args: --cluster check 127.0.0.1:${port4}
+
+-- --cluster check with multiple owners --
+nodes: 3
+cluster: 3 0
+args: --cluster check 127.0.0.1:${port1} --cluster-search-multiple-owners
+
+-- --cluster check, colored --
+nodes: 3
+cluster: 3 0
+env: TERM=xterm-256color
+args: --cluster check 127.0.0.1:${port1}
+
+-- --cluster check, uncolored --
+nodes: 3
+cluster: 3 0
+env: TERM=dumb
+args: --cluster check 127.0.0.1:${port1}
+
+-- --cluster check of a lone node --
+nodes: 1
+args: --cluster check 127.0.0.1:${port1}
+
+-- --cluster check of a cluster missing slots --
+nodes: 3
+cluster: 3 0
+setup: CLUSTER DELSLOTSRANGE 0 9
+args: --cluster check 127.0.0.1:${port1}
+
+-- --cluster check of an open slot --
+nodes: 3
+cluster: 3 0
+setup: CLUSTER SETSLOT 7 MIGRATING 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
+args: --cluster check 127.0.0.1:${port1}
+
+-- --cluster fix of an open slot --
+nodes: 3
+cluster: 3 0
+setup: CLUSTER SETSLOT 7 MIGRATING 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
+args: --cluster fix 127.0.0.1:${port1}
+
+-- --cluster fix of missing slots, declined --
+nodes: 3
+cluster: 3 0
+setup: CLUSTER DELSLOTSRANGE 0 9
+stdin: no
+args: --cluster fix 127.0.0.1:${port1}
+
+-- --cluster fix of a healthy cluster --
+nodes: 3
+cluster: 3 0
+args: --cluster fix 127.0.0.1:${port1}
+
+-- --cluster call --
+nodes: 3
+cluster: 3 0
+args: --cluster call 127.0.0.1:${port1} PING
+
+-- --cluster call, masters only --
+nodes: 6
+cluster: 3 1
+args: --cluster call 127.0.0.1:${port1} ROLE --cluster-only-masters
+mask: (?m)^127\.0\.0\.1:\d+: master\n\d+$
+
+-- --cluster call, replicas only --
+nodes: 6
+cluster: 3 1
+args: --cluster call 127.0.0.1:${port1} INFO replication --cluster-only-replicas
+mask: (master_last_io_seconds_ago|slave_read_repl_offset|slave_repl_offset|master_repl_offset|second_repl_offset|repl_backlog_first_byte_offset|repl_backlog_histlen|replica_full_sync_buffer_size|replica_full_sync_buffer_peak):[-\d]+
+mask: master_replid:\w+
+
+-- --cluster call to the slaves of each --
+nodes: 3
+cluster: 3 0
+args: --cluster call 127.0.0.1:${port1} DBSIZE
+
+-- --cluster set-timeout --
+nodes: 3
+cluster: 3 0
+args: --cluster set-timeout 127.0.0.1:${port1} 3000
+
+-- --cluster set-timeout too low --
+nodes: 3
+cluster: 3 0
+args: --cluster set-timeout 127.0.0.1:${port1} 50
+
+-- --cluster rebalance of a balanced cluster --
+nodes: 3
+cluster: 3 0
+args: --cluster rebalance 127.0.0.1:${port1}
+
+-- --cluster rebalance with weights, simulated --
+nodes: 3
+cluster: 3 0
+args: --cluster rebalance 127.0.0.1:${port1} --cluster-weight f937c37e=2 --cluster-simulate
+
+-- --cluster rebalance with an unknown weight --
+nodes: 3
+cluster: 3 0
+args: --cluster rebalance 127.0.0.1:${port1} --cluster-weight nosuch=2
+
+-- --cluster reshard --
+nodes: 3
+cluster: 3 0
+setup: SET b 1
+setup: SET k2 2
+args: --cluster reshard 127.0.0.1:${port1} --cluster-from f937c37e949d9efa20d2958af309235c73ec039a --cluster-to 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe --cluster-slots 10 --cluster-yes
+
+-- --cluster reshard to an unknown node --
+nodes: 3
+cluster: 3 0
+args: --cluster reshard 127.0.0.1:${port1} --cluster-to nosuch --cluster-slots 10 --cluster-yes
+
+-- --cluster reshard from all --
+nodes: 3
+cluster: 3 0
+args: --cluster reshard 127.0.0.1:${port1} --cluster-from all --cluster-to 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe --cluster-slots 4 --cluster-yes
+
+-- --cluster reshard, asking --
+nodes: 3
+cluster: 3 0
+stdin: 3
+stdin: 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
+stdin: all
+stdin: yes
+args: --cluster reshard 127.0.0.1:${port1}
+
+-- --cluster del-node of a node with slots --
+nodes: 3
+cluster: 3 0
+args: --cluster del-node 127.0.0.1:${port1} 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
+
+-- --cluster del-node of an unknown node --
+nodes: 3
+cluster: 3 0
+args: --cluster del-node 127.0.0.1:${port1} nosuch
+
+-- --cluster add-node of a node in no cluster --
+nodes: 4
+setup: @1 CLUSTER ADDSLOTSRANGE 0 16383
+args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1}
+
+-- --cluster add-node --
+nodes: 4
+cluster: 3 0
+args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1}
+mask: (?m)^\.+$
+
+-- --cluster add-node as a replica --
+nodes: 4
+cluster: 3 0
+args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1} --cluster-slave --cluster-master-id 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
+mask: (?m)^\.+$
+
+-- --cluster add-node as a replica of an unknown master --
+nodes: 4
+cluster: 3 0
+args: --cluster add-node 127.0.0.1:${port4} 127.0.0.1:${port1} --cluster-slave --cluster-master-id nosuch
+
+-- --cluster create --
+nodes: 3
+args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2} 127.0.0.1:${port3} --cluster-yes
+mask: (?m)^\.+$
+
+-- --cluster create, declined --
+nodes: 3
+stdin: no
+args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2} 127.0.0.1:${port3}
+
+-- --cluster create with too few nodes --
+nodes: 2
+args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2}
+
+-- --cluster create of nodes already in a cluster --
+nodes: 3
+cluster: 3 0
+args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2} 127.0.0.1:${port3} --cluster-yes
+
+-- --cluster create with a bad address --
+nodes: 3
+args: --cluster create nocolon 127.0.0.1:${port2} 127.0.0.1:${port3}
+
+-- --cluster import without --cluster-from --
+nodes: 3
+cluster: 3 0
+args: --cluster import 127.0.0.1:${port1}
+
+-- --cluster backup --
+nodes: 3
+cluster: 3 0
+server: --repl-diskless-sync-delay 0
+setup: SET b 1
+args: --cluster backup 127.0.0.1:${port1} ${home}
+file: nodes.json

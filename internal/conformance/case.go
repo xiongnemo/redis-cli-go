@@ -28,6 +28,12 @@ type Case struct {
 	Setup    [][]string
 	Server   []string
 	NoServer bool
+	// Nodes is how many cluster-enabled servers to start instead of the
+	// one server; Masters and Replicas, when Masters is not 0, say how
+	// the harness joins them into a cluster first.
+	Nodes    int
+	Masters  int
+	Replicas int
 	Masks    []*regexp.Regexp
 	Timeout  time.Duration
 	Files    []string
@@ -186,6 +192,24 @@ func (c *Case) set(key, value string) error {
 		w, err := words(value)
 		c.Server = append(c.Server, w...)
 		return err
+	case "nodes":
+		n, err := strconv.Atoi(value)
+		if err == nil && (n < 1 || n > maxNodes) {
+			err = fmt.Errorf("from 1 to %d nodes", maxNodes)
+		}
+		c.Nodes = n
+		return err
+	case "cluster":
+		f := strings.Fields(value)
+		if len(f) != 2 {
+			return fmt.Errorf("want masters and replicas per master")
+		}
+		m, err1 := strconv.Atoi(f[0])
+		r, err2 := strconv.Atoi(f[1])
+		if err1 != nil || err2 != nil || m < 1 || r < 0 {
+			return fmt.Errorf("want two numbers, masters (at least 1) and replicas")
+		}
+		c.Masters, c.Replicas = m, r
 	case "mask":
 		re, err := regexp.Compile(value)
 		c.Masks = append(c.Masks, re)
@@ -221,6 +245,10 @@ func (c *Case) check() error {
 		return fmt.Errorf("stdin is the terminal, so it takes keys, not stdin")
 	case c.NoServer && (len(c.Setup) > 0 || len(c.Server) > 0):
 		return fmt.Errorf("server: none, yet setup or server arguments")
+	case c.NoServer && c.Nodes > 0:
+		return fmt.Errorf("server: none, yet nodes")
+	case c.Masters > 0 && c.Nodes < c.Masters*(c.Replicas+1):
+		return fmt.Errorf("cluster: %d masters with %d replicas each need %d nodes", c.Masters, c.Replicas, c.Masters*(c.Replicas+1))
 	}
 	return nil
 }
