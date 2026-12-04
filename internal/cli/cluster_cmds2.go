@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xiongnemo/redis-cli-go/internal/hiredis"
 )
@@ -203,16 +204,104 @@ func (c *CLI) cmdReshard(argv []string) bool {
 			return false
 		}
 	}
-	for _, item := range table {
-		var e string
-		if !c.moveSlot(item.source, target, item.slot, optVerbose, &e) {
-			if e != "" {
-				c.logErr("clusterManagerMoveSlot failed: %s\n", e)
-			}
+	// 8.12 moves each source's slots in one atomic slot migration.
+	for _, g := range groupBySource(table) {
+		c.printf("Moving %d slots from %s:%d to %s:%d\n", len(g.slots), g.source.ip, g.source.port, target.ip, target.port)
+		if !c.migrateSlots(target, g.slots, true) {
 			return false
 		}
 	}
 	return true
+}
+
+type slotGroup struct {
+	source *clusterNode
+	slots  []int
+}
+
+// groupBySource splits a reshard table by source node, in its order.
+func groupBySource(table []reshardItem) []slotGroup {
+	var groups []slotGroup
+	for _, item := range table {
+		if n := len(groups); n > 0 && groups[n-1].source == item.source {
+			groups[n-1].slots = append(groups[n-1].slots, item.slot)
+			continue
+		}
+		groups = append(groups, slotGroup{item.source, []int{item.slot}})
+	}
+	return groups
+}
+
+// slotRanges is slots as CLUSTER MIGRATION IMPORT takes them: start and
+// end of each run of consecutive slots.
+func slotRanges(slots []int) []string {
+	var out []string
+	for i := 0; i < len(slots); {
+		j := i
+		for j+1 < len(slots) && slots[j+1] == slots[j]+1 {
+			j++
+		}
+		out = append(out, strconv.Itoa(slots[i]), strconv.Itoa(slots[j]))
+		i = j + 1
+	}
+	return out
+}
+
+// migrateSlots has target import the slots (CLUSTER MIGRATION IMPORT) and
+// waits for the task to end.
+func (c *CLI) migrateSlots(target *clusterNode, slots []int, say bool) bool {
+	reply := target.command(append([]string{"CLUSTER", "MIGRATION", "IMPORT"}, slotRanges(slots)...)...)
+	if reply == nil {
+		c.logErr("*** Failed to start the slot migration on %s:%d\n", target.ip, target.port)
+		return false
+	}
+	if reply.Type == hiredis.Error {
+		c.printReplyError(target, reply.Str)
+		return false
+	}
+	id := cstr(reply.Str)
+	if say {
+		c.printf("Waiting for migration task %s to complete.\n", id)
+		c.fflush()
+	}
+	for {
+		status := target.command("CLUSTER", "MIGRATION", "STATUS", "ID", id)
+		if status == nil {
+			return false
+		}
+		if status.Type == hiredis.Error {
+			c.printReplyError(target, status.Str)
+			return false
+		}
+		state, lastErr := migrationState(status)
+		switch state {
+		case "completed":
+			return true
+		case "failed", "canceled", "cancelled":
+			c.logErr("*** Migration task %s %s: %s\n", id, state, lastErr)
+			return false
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// migrationState reads state and last_error from a STATUS reply: an array
+// of the task's fields and values (or of such arrays).
+func migrationState(r *hiredis.Reply) (string, string) {
+	fields := r
+	if len(r.Element) > 0 && (r.Element[0].Type == hiredis.Array || r.Element[0].Type == hiredis.Map) {
+		fields = r.Element[0]
+	}
+	state, lastErr := "", ""
+	for i := 0; i+1 < len(fields.Element); i += 2 {
+		switch cstr(fields.Element[i].Str) {
+		case "state":
+			state = cstr(fields.Element[i+1].Str)
+		case "last_error":
+			lastErr = cstr(fields.Element[i+1].Str)
+		}
+	}
+	return state, lastErr
 }
 
 func (c *CLI) cmdRebalance(argv []string) bool {
@@ -316,20 +405,22 @@ func (c *CLI) cmdRebalance(argv []string) bool {
 				c.logErr("*** Assertion failed: Reshard table != number of slots")
 				return false
 			}
-			if simulate {
-				c.printf("%s", strings.Repeat("#", len(table)))
-			} else {
+			if !simulate {
+				// 8.12 migrates them atomically, then marks them all.
+				slots := make([]int, len(table))
+				for i, item := range table {
+					slots[i] = item.slot
+				}
+				if !c.migrateSlots(dst, slots, false) {
+					return false
+				}
 				for _, item := range table {
-					var e string
-					if !c.moveSlot(item.source, dst, item.slot, optQuiet|optUpdate, &e) {
-						c.logErr("*** clusterManagerMoveSlot: %s\n", e)
-						return false
-					}
-					c.printf("#")
-					c.fflush()
+					item.source.slots[item.slot] = false
+					dst.slots[item.slot] = true
 				}
 			}
-			c.printf("\n")
+			c.printf("%s\n", strings.Repeat("#", len(table)))
+			c.fflush()
 		}
 		dst.balance += numslots
 		src.balance -= numslots

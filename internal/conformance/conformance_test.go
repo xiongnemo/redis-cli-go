@@ -73,6 +73,11 @@ func (h *harness) check(index int, c *Case, self bool, reportDir string) (outcom
 			return failed, fmt.Sprintf("the servers: %v", err)
 		}
 		defer stop()
+		// The keyspace's order (SCAN's) changes while the server still
+		// rehashes what setup added: wait for that to end.
+		if !c.NoServer && c.Nodes == 0 {
+			settleRehash(p.port)
+		}
 	}
 	ref, err := h.run(c, h.ref, p, c.Shared)
 	if err != nil {

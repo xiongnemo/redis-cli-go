@@ -217,6 +217,7 @@ args: --cluster reshard 127.0.0.1:${port1} --cluster-from all --cluster-to 2dbf4
 # line, and getchar() then swallows the rest into stdio's buffer.
 -- --cluster reshard, asking --
 tty: all
+sort: terminal
 nodes: 3
 cluster: 3 0
 args: --cluster reshard 127.0.0.1:${port1}

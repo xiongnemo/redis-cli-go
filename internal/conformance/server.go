@@ -174,3 +174,27 @@ func tail(path string) string {
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
 	return strings.Join(lines[max(0, len(lines)-20):], "\n")
 }
+
+// settleRehash waits, up to two seconds, until no database of the server
+// on port is rehashing.
+func settleRehash(port int) {
+	s := &server{port: port}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		busy := false
+		for db := 0; db < 16; db++ {
+			out, err := s.query("DEBUG", "HTSTATS", strconv.Itoa(db))
+			if err != nil {
+				return
+			}
+			if strings.Contains(out, "rehashing") {
+				busy = true
+				break
+			}
+		}
+		if !busy {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}

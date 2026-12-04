@@ -45,6 +45,14 @@
 //	cluster: 3 1               join the first nodes into a cluster first:
 //	                           3 masters, the slots in even ranges, and 1
 //	                           replica each (nodes 4 to 6 here)
+//	interrupt:                 SIGINT, as a step among the keys, once the
+//	                           terminal is quiet
+//	shared: yes                both runs against the same servers, started
+//	                           once (for cases that leave them alone: a
+//	                           server orders some replies by its random
+//	                           hash seed, so fresh ones would differ)
+//	sort: stdout               compare the lines of stdout (or terminal)
+//	                           whatever their order
 //	mask: \d+ms                a regexp, replaced by <masked> everywhere
 //	                           before comparing; repeatable
 //	timeout: 2s                send SIGINT after this long. A case still

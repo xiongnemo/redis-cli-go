@@ -38,12 +38,14 @@ type Case struct {
 	// not change them: a server's own order (a cluster node's list of the
 	// others) is then the same for both.
 	Shared bool
-	// SortStdout compares stdout's lines whatever their order.
-	SortStdout bool
-	Masks      []*regexp.Regexp
-	Timeout    time.Duration
-	Files      []string
-	Pending    string
+	// SortStdout and SortTerminal compare those lines whatever their
+	// order.
+	SortStdout   bool
+	SortTerminal bool
+	Masks        []*regexp.Regexp
+	Timeout      time.Duration
+	Files        []string
+	Pending      string
 }
 
 // TTY says which of stdin, stdout and stderr are the terminal.
@@ -222,10 +224,20 @@ func (c *Case) set(key, value string) error {
 		}
 		c.Shared = true
 	case "sort":
-		if value != "stdout" {
-			return fmt.Errorf("only stdout can be sorted")
+		switch value {
+		case "stdout":
+			c.SortStdout = true
+		case "terminal":
+			c.SortTerminal = true
+		default:
+			return fmt.Errorf("stdout or terminal")
 		}
-		c.SortStdout = true
+	case "interrupt":
+		// SIGINT, as a step between keys (once the terminal is quiet).
+		if value != "" {
+			return fmt.Errorf("takes no value")
+		}
+		c.Keys = append(c.Keys, nil)
 	case "mask":
 		re, err := regexp.Compile(value)
 		c.Masks = append(c.Masks, re)
@@ -256,7 +268,7 @@ func (c *Case) set(key, value string) error {
 func (c *Case) check() error {
 	switch {
 	case len(c.Keys) > 0 && !c.TTY.Stdin:
-		return fmt.Errorf("keys need tty: stdin")
+		return fmt.Errorf("keys and interrupt need tty: stdin")
 	case c.HasStdin && c.TTY.Stdin:
 		return fmt.Errorf("stdin is the terminal, so it takes keys, not stdin")
 	case c.NoServer && (len(c.Setup) > 0 || len(c.Server) > 0):

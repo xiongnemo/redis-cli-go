@@ -267,6 +267,10 @@ func execute(c *Case, cli string, p place, x *strings.Replacer) (*result, error)
 		if !term.settle(exited) {
 			break
 		}
+		if k == nil { // an interrupt step
+			_ = cmd.Process.Signal(os.Interrupt)
+			continue
+		}
 		if _, err := term.master.Write([]byte(x.Replace(string(k)))); err != nil {
 			break
 		}

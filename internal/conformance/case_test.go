@@ -103,7 +103,7 @@ func TestParseErrors(t *testing.T) {
 		{"-- a --\nnonsense", `want "key: value"`},
 		{"-- a --\nfrob: x", "not a directive"},
 		{"-- a --\n-- a --", "a second case"},
-		{"-- a --\nkeys: x", "keys need tty: stdin"},
+		{"-- a --\nkeys: x", "need tty: stdin"},
 		{"-- a --\ntty: stdin\nstdin: x", "takes keys"},
 		{"-- a --\nserver: none\nsetup: PING", "server: none"},
 		{"-- a --\ntty: sideways", "not stdin"},

@@ -1,0 +1,47 @@
+# Servers without what redis-cli asks for: renaming a command away makes
+# one, short of building an old Redis. Without COMMAND DOCS, help and hints
+# come from the built-in table, Redis 7.2's here and 8.12's in the real one
+# (AGENTS.md, "Goal"): the cases ask about commands 8.12 did not change.
+
+-- help without COMMAND --
+server: --rename-command COMMAND ""
+args: -p ${port} help GETRANGE
+
+-- help for a group without COMMAND --
+server: --rename-command COMMAND ""
+args: -p ${port} help @hyperloglog
+
+-- a hint without COMMAND --
+server: --rename-command COMMAND ""
+args: -p ${port} --test_hint "GETRANGE k "
+
+-- hints at the prompt without COMMAND --
+tty: all
+server: --rename-command COMMAND ""
+args: -p ${port}
+keys: "GETRANGE "
+keys: "\x15quit\r"
+
+-- -3 without HELLO --
+server: --rename-command HELLO ""
+args: -3 -p ${port} PING
+
+-- --json without HELLO --
+server: --rename-command HELLO ""
+args: --json -p ${port} PING
+
+-- -n without SELECT --
+server: --rename-command SELECT ""
+args: -n 2 -p ${port} PING
+
+-- AUTH renamed away --
+server: --rename-command AUTH ""
+args: --no-auth-warning -a x -p ${port} PING
+
+-- --name without CLIENT --
+server: --rename-command CLIENT ""
+args: --name me -p ${port} PING
+
+-- the help table needs INFO without COMMAND --
+server: --rename-command COMMAND "" --rename-command INFO ""
+args: -p ${port} help GETRANGE

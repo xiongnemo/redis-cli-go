@@ -38,7 +38,7 @@ func streams(c *Case, ref, ours *result) []stream {
 	}
 	for i := range s {
 		s[i].ref, s[i].ours = mask(c, s[i].ref), mask(c, s[i].ours)
-		if c.SortStdout && s[i].name == "stdout" {
+		if c.SortStdout && s[i].name == "stdout" || c.SortTerminal && s[i].name == "terminal" {
 			s[i].ref, s[i].ours = sortLines(s[i].ref), sortLines(s[i].ours)
 		}
 	}

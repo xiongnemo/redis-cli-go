@@ -29,7 +29,9 @@ timeout: 1s
 tty: all
 args: -p ${port}
 keys: "MONITOR\r"
-timeout: 1s
+interrupt:
+keys: "PING\r"
+keys: "quit\r"
 
 -- subscribe at the prompt, then a key --
 tty: all
@@ -43,7 +45,9 @@ keys: "quit\r"
 tty: all
 args: -p ${port}
 keys: "SUBSCRIBE ch\r"
-timeout: 1s
+interrupt:
+keys: "PING\r"
+keys: "quit\r"
 
 -- connect to another port --
 tty: all
