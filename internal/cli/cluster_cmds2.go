@@ -204,14 +204,48 @@ func (c *CLI) cmdReshard(argv []string) bool {
 			return false
 		}
 	}
-	// 8.12 moves each source's slots in one atomic slot migration.
+	// 8.12 moves each source's slots in one atomic slot migration, where
+	// both ends have it, and slot by slot as before where not.
 	for _, g := range groupBySource(table) {
+		if !c.atomicMigration(g.source) || !c.atomicMigration(target) {
+			for _, slot := range g.slots {
+				var e string
+				if !c.moveSlot(g.source, target, slot, optVerbose, &e) {
+					if e != "" {
+						c.logErr("clusterManagerMoveSlot failed: %s\n", e)
+					}
+					return false
+				}
+			}
+			continue
+		}
 		c.printf("Moving %d slots from %s:%d to %s:%d\n", len(g.slots), g.source.ip, g.source.port, target.ip, target.port)
 		if !c.migrateSlots(target, g.slots, true) {
 			return false
 		}
 	}
 	return true
+}
+
+// atomicMigration reports whether n has atomic slot migration (CLUSTER
+// MIGRATION, Redis 8.4 and later), as 8.12 asks: INFO SERVER, once.
+func (c *CLI) atomicMigration(n *clusterNode) bool {
+	if n.atomic == nil {
+		ok := false
+		if r := n.command("INFO", "SERVER"); r != nil && r.Type != hiredis.Error {
+			for _, line := range strings.Split(r.Str, "\r\n") {
+				if v, found := strings.CutPrefix(line, "redis_version:"); found {
+					f := strings.SplitN(v, ".", 3)
+					if len(f) >= 2 {
+						major, minor := atoi(f[0]), atoi(f[1])
+						ok = major > 8 || major == 8 && minor >= 4
+					}
+				}
+			}
+		}
+		n.atomic = &ok
+	}
+	return *n.atomic
 }
 
 type slotGroup struct {
@@ -405,7 +439,10 @@ func (c *CLI) cmdRebalance(argv []string) bool {
 				c.logErr("*** Assertion failed: Reshard table != number of slots")
 				return false
 			}
-			if !simulate {
+			switch {
+			case simulate:
+				c.printf("%s", strings.Repeat("#", len(table)))
+			case c.atomicMigration(src) && c.atomicMigration(dst):
 				// 8.12 migrates them atomically, then marks them all.
 				slots := make([]int, len(table))
 				for i, item := range table {
@@ -418,8 +455,19 @@ func (c *CLI) cmdRebalance(argv []string) bool {
 					item.source.slots[item.slot] = false
 					dst.slots[item.slot] = true
 				}
+				c.printf("%s", strings.Repeat("#", len(table)))
+			default:
+				for _, item := range table {
+					var e string
+					if !c.moveSlot(item.source, dst, item.slot, optQuiet|optUpdate, &e) {
+						c.logErr("*** clusterManagerMoveSlot: %s\n", e)
+						return false
+					}
+					c.printf("#")
+					c.fflush()
+				}
 			}
-			c.printf("%s\n", strings.Repeat("#", len(table)))
+			c.printf("\n")
 			c.fflush()
 		}
 		dst.balance += numslots

@@ -50,7 +50,11 @@ func (c *CLI) cliConnect(flags int) bool {
 
 		if c.ctx.Err == 0 && c.cfg.tls {
 			if errText, ok := c.cliSecureConnection(c.ctx); !ok && errText != "" {
-				c.eprintf("Could not negotiate a TLS connection: %s\n", errText)
+				// Quiet too in 8.12: a command given on the command line
+				// says it once, connecting again to send it.
+				if flags&ccQuiet == 0 {
+					c.eprintf("Could not negotiate a TLS connection: %s\n", errText)
+				}
 				c.ctx.Free()
 				c.ctx = nil
 				return false

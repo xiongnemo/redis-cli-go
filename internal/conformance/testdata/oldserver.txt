@@ -45,3 +45,139 @@ args: --name me -p ${port} PING
 -- the help table needs INFO without COMMAND --
 server: --rename-command COMMAND "" --rename-command INFO ""
 args: -p ${port} help GETRANGE
+
+
+# Real older servers, which scripts/redis-ref.sh builds beside the
+# reference (on Linux): 7.2, whose COMMAND DOCS are older and which has no
+# atomic slot migration, and 6.2, which has no COMMAND DOCS at all.
+
+-- 6.2: help --
+redis: 6.2
+args: -p ${port} help GETRANGE
+
+-- 6.2: help for a group --
+redis: 6.2
+args: -p ${port} help @hyperloglog
+
+-- 6.2: a hint --
+redis: 6.2
+args: -p ${port} --test_hint "GETRANGE k "
+
+-- 6.2: hints and help at the prompt --
+redis: 6.2
+tty: all
+args: -p ${port}
+keys: "GETRANGE "
+keys: "\x15help GETRANGE\r"
+keys: "quit\r"
+
+-- 6.2: RESP3 --
+redis: 6.2
+args: -3 -p ${port} HGETALL nohash
+
+-- 6.2: json --
+redis: 6.2
+setup: HSET h f v
+args: --json -p ${port} HGETALL h
+
+-- 6.2: bigkeys --
+redis: 6.2
+shared: yes
+setup: SET s abc
+setup: RPUSH l a b c
+setup: SADD set a b
+args: -p ${port} --bigkeys
+
+-- 6.2: memkeys --
+redis: 6.2
+shared: yes
+setup: SET s abc
+setup: RPUSH l a b c
+args: -p ${port} --memkeys
+
+-- 6.2: keystats --
+redis: 6.2
+shared: yes
+setup: SET s abc
+setup: RPUSH l a b c
+setup: HSET h f v
+args: -p ${port} --keystats
+
+-- 6.2: rdb --
+redis: 6.2
+server: --repl-diskless-sync-delay 0
+setup: SET a 1
+args: -p ${port} --rdb ${home}/dump.rdb
+mask: after \d+ bytes
+
+-- 6.2: functions rdb --
+redis: 6.2
+server: --repl-diskless-sync-delay 0
+args: -p ${port} --functions-rdb ${home}/f.rdb
+mask: after \d+ bytes
+
+-- 6.2: scan with a type --
+redis: 6.2
+shared: yes
+setup: SET s abc
+setup: RPUSH l a
+args: -p ${port} --scan --type list
+
+-- 7.2: help from its COMMAND DOCS --
+redis: 7.2
+args: -p ${port} help SET
+
+-- 7.2: a hint from its COMMAND DOCS --
+redis: 7.2
+args: -p ${port} --test_hint "SET k v "
+
+-- 7.2: keystats --
+redis: 7.2
+shared: yes
+setup: SET s abc
+setup: RPUSH l a b c
+setup: ZADD z 1 a
+args: -p ${port} --keystats
+
+-- 7.2: --cluster check --
+redis: 7.2
+shared: yes
+nodes: 3
+cluster: 3 0
+args: --cluster check 127.0.0.1:${port1}
+
+-- 7.2: --cluster reshard, slot by slot --
+redis: 7.2
+sort: stdout
+nodes: 3
+cluster: 3 0
+setup: SET b 1
+setup: SET k2 2
+args: --cluster reshard 127.0.0.1:${port1} --cluster-from f937c37e949d9efa20d2958af309235c73ec039a --cluster-to 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe --cluster-slots 10 --cluster-yes
+
+-- 7.2: --cluster reshard from all --
+redis: 7.2
+sort: stdout
+nodes: 3
+cluster: 3 0
+args: --cluster reshard 127.0.0.1:${port1} --cluster-from all --cluster-to 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe --cluster-slots 4 --cluster-yes
+
+-- 7.2: --cluster rebalance with weights --
+redis: 7.2
+nodes: 3
+cluster: 3 0
+args: --cluster rebalance 127.0.0.1:${port1} --cluster-weight f937c37e=3
+
+-- 7.2: --cluster fix of an open slot --
+redis: 7.2
+nodes: 3
+cluster: 3 0
+setup: @1 CLUSTER SETSLOT 7 MIGRATING 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
+args: --cluster fix 127.0.0.1:${port1}
+
+-- 7.2: --cluster create --
+redis: 7.2
+sort: stdout
+nodes: 3
+args: --cluster create 127.0.0.1:${port1} 127.0.0.1:${port2} 127.0.0.1:${port3} --cluster-yes
+mask: Waiting for the cluster to join\n\.*\n

@@ -62,6 +62,7 @@ type clusterNode struct {
 	importing     []string // slot, source, ...
 	weight        float32
 	balance       int
+	atomic        *bool // has atomic slot migration; nil until asked
 }
 
 func (n *clusterNode) nameStr() string {

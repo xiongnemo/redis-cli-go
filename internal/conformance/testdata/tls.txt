@@ -76,3 +76,21 @@ args: --tls --cacert ${home}/nosuch.crt -p ${port} PING
 -- tls with a client certificate that is not there --
 tls: yes
 args: --tls --cacert ${cacert} --cert ${home}/nosuch.crt --key ${key} -p ${port} PING
+
+-- tls with a CA that is not there, commands from stdin --
+stdin: PING
+stdin: PING
+args: --tls --cacert ${home}/nosuch.crt -p ${port}
+
+-- tls with a CA that is not there, help --
+args: --tls --cacert ${home}/nosuch.crt -p ${port} help GET
+
+-- tls with a CA that is not there, repeated --
+args: --tls --cacert ${home}/nosuch.crt -p ${port} -r 3 PING
+
+-- tls with a CA that is not there, the cluster manager --
+args: --tls --cacert ${home}/nosuch.crt --cluster check 127.0.0.1:${port}
+
+-- tls with a CA that is not there, eval --
+put: s.lua "return 1"
+args: --tls --cacert ${home}/nosuch.crt -p ${port} --eval ${home}/s.lua

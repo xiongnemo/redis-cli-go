@@ -80,9 +80,13 @@ jobs:
         env:
           REDIS_CLI_GO: self
         run: go test -count=1 -timeout 20m -run TestConformance ./internal/conformance/
+      # Run even when the reference did not repeat itself: the job fails
+      # either way, and redis-cli-go's differences are still worth seeing.
       - name: Build redis-cli-go with the race detector
+        if: success() || failure()
         run: go build -race -o "$RUNNER_TEMP/redis-cli-go" ./cmd/redis-cli-go
       - name: redis-cli-go against the reference
+        if: success() || failure()
         env:
           REDIS_CLI_GO: ${{ runner.temp }}/redis-cli-go
           CONFORMANCE_REPORT_DIR: ${{ runner.temp }}/conformance

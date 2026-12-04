@@ -46,10 +46,12 @@ func startServerTLS(bin, dir string, port int, sock string, extra []string, tlsC
 		"--unixsocket", sock,
 		"--save", "",
 		"--appendonly", "no",
-		"--enable-debug-command", "local",
 		"--dir", dir,
 		"--logfile", s.log,
 		"--daemonize", "no",
+	}
+	if !strings.HasSuffix(bin, "-6.2") { // 6.2 has DEBUG, and no setting for it
+		args = append(args, "--enable-debug-command", "local")
 	}
 	s.cmd = exec.Command(bin, append(args, extra...)...)
 	s.cmd.Dir = dir

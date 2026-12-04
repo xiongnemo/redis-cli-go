@@ -185,15 +185,16 @@ func (c *CLI) cliSecureConnectionTo(ctx *hiredis.Context, host string) (string, 
 	}
 	s := c.cfg.ssl
 	cfg.ServerName = s.sni
-	identities := []string{}
+	identities, expected := []string{}, ""
 	switch {
 	case s.expectedPeerName != "":
-		identities = strings.Fields(s.expectedPeerName)
+		identities, expected = strings.Fields(s.expectedPeerName), s.expectedPeerName
 	case s.sni != "":
-		identities = []string{s.sni}
+		identities, expected = []string{s.sni}, s.sni
 	case host != "":
-		identities = []string{host}
+		identities, expected = []string{host}, host
 	}
+	mismatch := false
 	if cfg.ServerName == "" && net.ParseIP(host) == nil {
 		cfg.ServerName = host
 	}
@@ -215,19 +216,24 @@ func (c *CLI) cliSecureConnectionTo(ctx *hiredis.Context, host string) (string, 
 			if s.noVerifyHostname || len(identities) == 0 {
 				return nil
 			}
-			var last error
+			// 8.12 checks the name itself once the chain is good, and
+			// words its own error (below).
 			for _, id := range identities {
-				if err := leaf.VerifyHostname(id); err == nil {
+				if leaf.VerifyHostname(id) == nil {
 					return nil
-				} else {
-					last = err
 				}
 			}
-			return last
+			mismatch = true
+			return nil
 		}
 	}
 	if !ctx.StartTLS(cfg) {
 		return "", false
+	}
+	if mismatch {
+		return "hostname mismatch: the server certificate does not carry the expected identity '" + expected +
+			"'. Reissue it with that name in its Subject Alternative Name, verify a different name with " +
+			"--tls-expected-peer-name, or verify only the CA chain with --no-verify-hostname", false
 	}
 	return "", true
 }

@@ -51,7 +51,14 @@ type Case struct {
 	Pending      string
 	// LinuxOnly says why the case runs on Linux only (RunsOn).
 	LinuxOnly string
+	// Redis is an older redis-server to run against, "7.2" or "6.2";
+	// empty for the reference's.
+	Redis string
 }
+
+// OldServers are the versions the redis directive takes, built with the
+// reference (scripts/redis-ref.sh) as redis-server-<version>.
+var OldServers = []string{"7.2", "6.2"}
 
 // RunsOn reports whether the case runs on goos. Linux runs every case;
 // macOS, the cases about the terminal (AGENTS.md, "Testing"), but not
@@ -60,7 +67,7 @@ func (c *Case) RunsOn(goos string) bool {
 	if goos == "linux" {
 		return true
 	}
-	return c.TTY.Any() && c.Nodes == 0 && c.LinuxOnly == ""
+	return c.TTY.Any() && c.Nodes == 0 && c.LinuxOnly == "" && c.Redis == ""
 }
 
 // TTY says which of stdin, stdout and stderr are the terminal.
@@ -288,6 +295,11 @@ func (c *Case) set(key, value string) error {
 			return fmt.Errorf("say why the case is for Linux only")
 		}
 		c.LinuxOnly = value
+	case "redis":
+		if !slices.Contains(OldServers, value) {
+			return fmt.Errorf("one of %s", strings.Join(OldServers, ", "))
+		}
+		c.Redis = value
 	default:
 		return fmt.Errorf("not a directive (doc.go lists them)")
 	}
@@ -306,6 +318,10 @@ func (c *Case) check() error {
 		return fmt.Errorf("tls is for the one server")
 	case c.NoServer && c.Nodes > 0:
 		return fmt.Errorf("server: none, yet nodes")
+	case c.Redis != "" && (c.NoServer || c.TLS):
+		return fmt.Errorf("redis is for a server without TLS")
+	case c.Redis == "6.2" && c.Nodes > 0:
+		return fmt.Errorf("6.2 has no --cluster-port: its nodes are 7.2's")
 	case c.Masters > 0 && c.Nodes < c.Masters*(c.Replicas+1):
 		return fmt.Errorf("cluster: %d masters with %d replicas each need %d nodes", c.Masters, c.Replicas, c.Masters*(c.Replicas+1))
 	}

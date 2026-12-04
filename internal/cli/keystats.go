@@ -236,10 +236,11 @@ func (c *CLI) keyStats(samples uint, cursor uint64, top int) {
 		avgSize := humanBytes(st.totalSize / st.count)
 		switch {
 		case t.sizecmd == "":
-			d.line("%-9s %12d %6.2f%% %8s %8s %18s %11s ", name, st.count, share, humanBytes(st.totalSize), avgSize, "-", "-")
+			d.line("%-9s %12d %6.2f%% %8s %8s %17s %11s ", name, st.count, share, humanBytes(st.totalSize), avgSize, "-", "-")
 		case name == "string":
 			d.line("%-9s %12d %6.2f%% %8s %8s %18s %11s", name, st.count, share, humanBytes(st.totalSize), avgSize,
-				humanBytes(st.totalLen), humanBytes(st.totalLen/st.count))
+				// The average length is rounded, the average size not.
+				humanBytes(st.totalLen), humanBytes(int64(math.Round(float64(st.totalLen)/float64(st.count)))))
 		default:
 			d.line("%-9s %12d %6.2f%% %8s %8s %18s %11.2f", name, st.count, share, humanBytes(st.totalSize), avgSize,
 				fmt.Sprintf("%d %s", st.totalLen, t.sizeunit), float64(st.totalLen)/float64(st.count))

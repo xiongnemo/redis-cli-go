@@ -24,7 +24,16 @@ type harness struct {
 	ref    string // the reference redis-cli
 	ours   string // redis-cli-go, through a link named redis-cli
 	server string // the reference redis-server
+	refDir string // and the older ones there
 	root   string // per-case directories
+}
+
+// serverFor is the redis-server c runs against.
+func (h *harness) serverFor(c *Case) string {
+	if c.Redis != "" {
+		return filepath.Join(h.refDir, "redis-server-"+c.Redis)
+	}
+	return h.server
 }
 
 func newHarness(refDir, ours string) (*harness, error) {
@@ -36,6 +45,7 @@ func newHarness(refDir, ours string) (*harness, error) {
 	h := &harness{
 		ref:    filepath.Join(refDir, "redis-cli"),
 		server: filepath.Join(refDir, "redis-server"),
+		refDir: refDir,
 		root:   root,
 	}
 	for _, bin := range []string{h.ref, h.server} {
@@ -145,7 +155,7 @@ func (h *harness) startServers(c *Case, p place) (stop func(), err error) {
 	}
 	switch {
 	case c.Nodes > 0:
-		nodes, err := h.startNodes(p, c.Nodes, expand(x, c.Server))
+		nodes, err := h.startNodes(p, c, expand(x, c.Server))
 		if err != nil {
 			return nil, err
 		}
@@ -192,7 +202,7 @@ func (h *harness) startServers(c *Case, p place) (stop func(), err error) {
 			}
 		}
 	case !c.NoServer:
-		srv, err := startServer(h.server, p.data, p.port, p.sock, expand(x, c.Server))
+		srv, err := startServer(h.serverFor(c), p.data, p.port, p.sock, expand(x, c.Server))
 		if err != nil {
 			return nil, err
 		}
@@ -292,11 +302,13 @@ func execute(c *Case, cli string, p place, x *strings.Replacer) (*result, error)
 		}
 		if k == nil { // an interrupt step
 			_ = cmd.Process.Signal(os.Interrupt)
+			term.typed()
 			continue
 		}
 		if _, err := term.master.Write([]byte(x.Replace(string(k)))); err != nil {
 			break
 		}
+		term.typed()
 	}
 	var interrupt <-chan time.Time
 	limit := hardLimit

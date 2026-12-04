@@ -79,6 +79,14 @@ func (t *terminal) settle(exited <-chan struct{}) bool {
 
 const rawWait = 1500 * time.Millisecond
 
+// typed marks a step sent (keys or SIGINT): settle then waits from now, not
+// from output the program printed before it saw the step.
+func (t *terminal) typed() {
+	t.mu.Lock()
+	t.last = time.Now()
+	t.mu.Unlock()
+}
+
 // drain waits for the last output after the program exited, then closes the
 // terminal and returns everything printed.
 func (t *terminal) drain() []byte {

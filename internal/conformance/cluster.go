@@ -70,10 +70,10 @@ func (s *server) query(args ...string) (string, error) {
 	return "", fmt.Errorf("%q: not a string reply", line)
 }
 
-// startNodes starts n cluster-enabled servers.
-func (h *harness) startNodes(p place, n int, extra []string) ([]*server, error) {
+// startNodes starts c's cluster-enabled servers.
+func (h *harness) startNodes(p place, c *Case, extra []string) ([]*server, error) {
 	var nodes []*server
-	for k := 0; k < n; k++ {
+	for k := 0; k < c.Nodes; k++ {
 		port := p.nodes[k]
 		dir := filepath.Join(p.data, "node"+strconv.Itoa(k+1))
 		// A fixed ID: CLUSTER NODES lists nodes in an order their IDs
@@ -88,16 +88,18 @@ func (h *harness) startNodes(p place, n int, extra []string) ([]*server, error) 
 			stopAll(nodes)
 			return nil, err
 		}
-		args := append([]string{
+		args := []string{
 			"--cluster-enabled", "yes",
 			"--cluster-port", strconv.Itoa(port + busOffset),
 			"--cluster-config-file", filepath.Join(dir, "nodes.conf"),
 			"--cluster-node-timeout", "2000",
+		}
+		if c.Redis == "" {
 			// 8.12 refuses a cluster bus without TLS unless told it is
 			// reachable by trusted hosts only.
-			"--cluster-bus-port-protected-mode", "no",
-		}, extra...)
-		s, err := startServer(h.server, dir, port, p.sock+"."+strconv.Itoa(k+1), args)
+			args = append(args, "--cluster-bus-port-protected-mode", "no")
+		}
+		s, err := startServer(h.serverFor(c), dir, port, p.sock+"."+strconv.Itoa(k+1), append(args, extra...))
 		if err != nil {
 			stopAll(nodes)
 			return nil, err
