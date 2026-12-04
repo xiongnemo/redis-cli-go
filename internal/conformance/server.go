@@ -68,8 +68,13 @@ func startServer(bin, dir string, port int, sock string, extra []string) (*serve
 	}
 }
 
+// ping is nil once the server answers PING, even with an error (NOAUTH,
+// for one started with --requirepass).
 func (s *server) ping() error {
-	return s.send([][]string{{"PING"}})
+	if err := s.send([][]string{{"PING"}}); err != nil && !errors.Is(err, errReply) {
+		return err
+	}
+	return nil
 }
 
 // send runs commands on one connection, as setup does. An error reply is

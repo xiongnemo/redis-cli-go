@@ -140,6 +140,8 @@ func (h *harness) run(c *Case, cli string, p place) (*result, error) {
 
 func execute(c *Case, cli string, p place, x *strings.Replacer) (*result, error) {
 	cmd := exec.Command(cli, expand(x, c.Args)...)
+	// The same argv[0] for both: the real one prints it in some messages.
+	cmd.Args[0] = "redis-cli"
 	cmd.Dir = p.home
 	cmd.Env = []string{"HOME=" + p.home, "PATH=/usr/local/bin:/usr/bin:/bin", "TERM=xterm", "LANG=C", "TZ=UTC"}
 	for _, e := range c.Env {

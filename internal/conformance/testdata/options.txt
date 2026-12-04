@@ -6,86 +6,466 @@
 server: none
 args: --help
 mask: \Aredis-cli [^\n]*
-pending: options (M1)
+-- help, from -h alone --
+server: none
+args: -p 6379 -h
+mask: \Aredis-cli [^\n]*
+
+-- help, after a command --
+server: none
+args: --stat --help
+mask: \Aredis-cli [^\n]*
+
+-- --cluster alone prints the help to stderr --
+server: none
+args: --cluster
+mask: \Aredis-cli [^\n]*
+
+-- --cluster twice --
+server: none
+args: --cluster x --cluster y
+mask: \Aredis-cli [^\n]*
 
 -- an unknown option --
 server: none
 args: --no-such-option
-pending: options (M1)
+
+-- an unknown option after a known one --
+server: none
+args: -p 1 --no-such-option PING
 
 -- an option without its value --
 server: none
 args: -p
-pending: options (M1)
+
+-- options without their values --
+server: none
+args: -t
+
+-- -X without its tag --
+server: none
+args: -X
+
+-- a lone dash --
+server: none
+args: - PING
+
+-- a double dash --
+server: none
+args: -- PING
+
+-- -h takes the next word as the host --
+server: none
+args: -h -p 6379 PING
 
 -- a port that is not a number --
 server: none
 args: -p notanumber PING
-pending: options (M1)
+
+-- a port out of range --
+server: none
+args: -p 99999 PING
+
+-- a negative port --
+server: none
+args: -p -1 PING
+
+-- a timeout that is not a number --
+server: none
+args: -t abc PING
+
+-- a negative timeout --
+server: none
+args: -t -1 PING
+
+-- a timeout with something after it --
+server: none
+args: -t "1 " PING
+
+-- a timeout of nan --
+server: none
+args: -t nan PING
+
+-- a timeout, then a bad one --
+server: none
+args: -t 1 -t abc PING
+
+-- -2 and -3 --
+server: none
+args: -2 -3 PING
+
+-- -4 and -6 --
+server: none
+args: -4 -6 PING
+
+-- -c and -s --
+server: none
+args: -c -s /x PING
+
+-- -x and -X --
+server: none
+args: -x -X t PING
+
+-- --rdb and --functions-rdb --
+server: none
+args: --rdb a --functions-rdb b PING
+
+-- --ldb without --eval --
+server: none
+args: --ldb PING
+
+-- --ldb-sync-mode without --eval --
+server: none
+args: --ldb-sync-mode PING
+
+-- the order of the checks --
+server: none
+args: -4 -6 -2 -3 PING
+
+-- the warning comes before the checks after it --
+server: none
+args: -a p -4 -6 PING
+
+-- the checks before the warning --
+server: none
+args: -a p -c -s /x PING
+
+-- -c -s before -2 -3 --
+server: none
+args: -c -s /x -2 -3 PING
+
+-- --top that is not a number --
+server: none
+args: --top abc PING
+
+-- --top that is negative --
+server: none
+args: --top -1 PING
+
+-- --top with something after the number --
+server: none
+args: --top "5 " PING
+
+-- --top in hex --
+server: none
+args: --top 0x10 PING
+
+-- --cursor that is negative --
+server: none
+args: --cursor -1 PING
+
+-- --cursor that is not a number --
+server: none
+args: --cursor 5x PING
+
+-- --keystats-samples that is negative --
+server: none
+args: --keystats-samples -1 PING
+
+-- --keystats-samples that is not a number --
+server: none
+args: --keystats-samples abc PING
+
+-- --memkeys-samples that is negative --
+server: none
+args: --memkeys-samples -1 PING
+
+-- --memkeys-samples that is not a number --
+server: none
+args: --memkeys-samples 5x PING
+
+-- an option error stops at once --
+server: none
+args: --top abc --no-such
+
+-- --latency-percentiles that is not a number --
+server: none
+args: --latency-percentiles abc PING
+
+-- --latency-percentiles over 100 --
+server: none
+args: --latency-percentiles 101 PING
+
+-- --latency-percentiles empty --
+server: none
+args: --latency-percentiles "" PING
+
+-- --latency-percentiles with an empty one --
+server: none
+args: --latency-percentiles 50,,99 PING
+
+-- --latency-percentiles with a trailing comma --
+server: none
+args: --latency-percentiles 50, PING
+
+-- --latency-percentiles with a space after --
+server: none
+args: --latency-percentiles "50 " PING
+
+-- --latency-percentiles inf --
+server: none
+args: --latency-percentiles inf PING
+
+-- --quoted-pattern unbalanced --
+server: none
+args: --quoted-pattern "\"a" --scan
+
+-- --cluster-weight twice --
+server: none
+args: --cluster-weight a=1 --cluster-weight b=2 PING
+
+-- --show-pushes with another word --
+args: -p ${port} --show-pushes maybe PING
+
+-- --show-pushes YES --
+args: -p ${port} --show-pushes YES PING
+
+-- --cluster help --
+server: none
+args: --cluster help
+
+-- --cluster help, with more --
+server: none
+args: --cluster help extra
+
+-- an unknown --cluster subcommand --
+server: none
+args: --cluster nosuch
+
+-- --cluster create without nodes --
+server: none
+args: --cluster create
+
+-- --cluster check without a node --
+server: none
+args: --cluster check
+
+-- --cluster call without a command --
+server: none
+args: --cluster call
+
+-- --cluster call with an option in the command --
+server: none
+args: --cluster call 127.0.0.1:${port} -x PING
+
+-- --cluster, then --help --
+server: none
+args: --cluster nosuch --help
+mask: \Aredis-cli [^\n]*
 
 -- a password on the command line, without a server --
 server: none
 args: -a secret -p ${port} PING
-pending: options (M1)
 
 -- a password the server does not want --
 args: -a secret -p ${port} PING
-pending: command mode (M2)
 
 -- no warning about the password --
 args: --no-auth-warning -a secret -p ${port} PING
-pending: command mode (M2)
+
+-- --pass --
+args: --pass secret -p ${port} PING
 
 -- a user and a password the server does not know --
 args: --user someone --pass secret -p ${port} PING
-pending: command mode (M2)
+
+-- a user without a password --
+args: --user someone -p ${port} PING
 
 -- REDISCLI_AUTH --
 env: REDISCLI_AUTH=secret
 args: -p ${port} PING
-pending: command mode (M2)
+
+-- REDISCLI_AUTH empty --
+env: REDISCLI_AUTH=
+args: -p ${port} PING
+
+-- -a over REDISCLI_AUTH --
+env: REDISCLI_AUTH=secret
+args: -a other -p ${port} PING
+
+-- --askpass with nothing to read --
+env: REDISCLI_AUTH=secret
+args: --askpass -p ${port} PING
+
+-- --askpass reads a line --
+stdin: secret
+args: --askpass -p ${port} PING
+
+-- a password the server wants --
+server: --requirepass secret
+args: -a secret -p ${port} PING
+
+-- a wrong password --
+server: --requirepass secret
+args: -a wrong -p ${port} PING
+
+-- no password, and the server wants one --
+server: --requirepass secret
+args: -p ${port} PING
 
 -- a URI --
 args: -u redis://127.0.0.1:${port} PING
-pending: command mode (M2)
+
+-- a URI in capitals --
+args: -u REDIS://127.0.0.1:${port} PING
 
 -- a URI with a database --
 setup: SELECT 3
 setup: SET k three
 args: -u redis://127.0.0.1:${port}/3 GET k
-pending: command mode (M2)
+
+-- a URI with a database that is not a number --
+args: -u redis://127.0.0.1:${port}/abc PING
+
+-- a URI with a query --
+args: -u redis://127.0.0.1:${port}?x=1 PING
 
 -- a URI with a password --
 args: -u redis://:secret@127.0.0.1:${port} PING
-pending: command mode (M2)
+
+-- a URI with a user and a password --
+args: -u redis://someone:secret@127.0.0.1:${port} PING
+
+-- a URI with the default user --
+args: -u redis://default:secret@127.0.0.1:${port} PING
+
+-- a URI with percent escapes --
+args: -u redis://%41b:c%42@127.0.0.1:${port}/0 PING
+
+-- a URI with a bad escape --
+server: none
+args: -u redis://%zz@127.0.0.1 PING
+
+-- a URI with an escape cut short --
+server: none
+args: -u redis://%4@127.0.0.1 PING
+
+-- a URI with a lone percent --
+server: none
+args: -u redis://a%@127.0.0.1 PING
+
+-- a URI with a port out of range --
+server: none
+args: -u redis://127.0.0.1:99999 PING
 
 -- a URI with another scheme --
 server: none
 args: -u http://127.0.0.1:${port} PING
-pending: options (M1)
+
+-- a unix URI --
+server: none
+args: -u unix:///tmp/redis.sock PING
+
+-- an empty redis URI --
+server: none
+args: -u redis:// PING
+
+-- a URI for IPv6 --
+server: none
+args: -u redis://[::1]:${port} PING
 
 -- localhost --
 args: -h localhost -p ${port} PING
-pending: command mode (M2)
+
+-- -4 --
+args: -4 -p ${port} PING
+
+-- -6 with localhost --
+args: -6 -h localhost -p ${port} PING
+
+-- a timeout --
+args: -t 0.5 -p ${port} PING
+
+-- a timeout of inf --
+args: -t inf -p ${port} PING
 
 -- a database --
 setup: SELECT 1
 setup: SET k one
 args: -n 1 -p ${port} GET k
-pending: command mode (M2)
+
+-- a database out of range --
+args: -n 99 -p ${port} PING
+
+-- a database that is not a number --
+args: -n abc -p ${port} PING
+
+-- a client name --
+args: --name someone -p ${port} CLIENT GETNAME
 
 -- repeat --
 args: -r 3 -p ${port} INCR n
-pending: command mode (M2)
+
+-- repeat zero times --
+args: -r 0 -p ${port} INCR n
+
+-- repeat that is not a number --
+args: -r abc -p ${port} INCR n
 
 -- repeat at an interval --
 args: -r 2 -i 0.1 -p ${port} INCR n
-pending: command mode (M2)
+
+-- an interval that is not a number --
+args: -i abc -p ${port} PING
 
 -- an error reply, without -e --
 args: -p ${port} NOSUCHCOMMAND
-pending: command mode (M2)
 
 -- an error reply, with -e --
 args: -e -p ${port} NOSUCHCOMMAND
-pending: command mode (M2)
+
+-- no error, with -e --
+args: -e -p ${port} PING
+
+-- --verbose --
+args: --verbose -p ${port} PING
+
+-- --mono --
+args: --mono -p ${port} PING
+
+-- --quoted-input --
+args: --quoted-input -p ${port} SET k "\"a\\x00b\""
+
+-- --quoted-input, unbalanced --
+args: --quoted-input -p ${port} GET "\"k"
+
+-- help without a server --
+server: none
+args: help
+
+-- help for a command without a server --
+server: none
+args: help GET
+
+-- help for a group without a server --
+server: none
+args: help @hyperloglog
+
+-- help for a command --
+args: -p ${port} help GET
+
+-- help for a command, ? --
+args: -p ${port} ? SET
+
+-- help for a group --
+args: -p ${port} help @string
+
+-- help for nothing known --
+args: -p ${port} help nosuch
+
+-- help for a subcommand --
+args: -p ${port} help CONFIG GET
+
+-- help for a command without arguments --
+args: -p ${port} help MULTI
+
+-- a hint --
+args: -p ${port} --test_hint "SET k v "
+
+-- a hint for nothing --
+args: -p ${port} --test_hint "NOSUCH "
+
+-- a hint without a server --
+server: none
+args: --test_hint "SET k v "

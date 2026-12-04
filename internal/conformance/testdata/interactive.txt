@@ -8,7 +8,6 @@ args: -p ${port}
 keys: "PING\r"
 keys: "quit\r"
 file: .rediscli_history
-pending: interactive mode (M3)
 
 -- not connected --
 tty: all
@@ -16,13 +15,11 @@ server: none
 args: -p ${port}
 keys: "PING\r"
 keys: "quit\r"
-pending: interactive mode (M3)
 
 -- end of input --
 tty: all
 args: -p ${port}
 keys: "\x04"
-pending: interactive mode (M3)
 
 -- hints --
 tty: all
@@ -31,7 +28,6 @@ keys: "SET "
 keys: "k "
 keys: "v\r"
 keys: "\x04"
-pending: interactive mode (M3)
 
 -- no hints from the rc file --
 tty: all
@@ -40,7 +36,6 @@ args: -p ${port}
 keys: "SET "
 keys: "k v\r"
 keys: "\x04"
-pending: interactive mode (M3)
 
 -- completion --
 tty: all
@@ -48,7 +43,6 @@ args: -p ${port}
 keys: "hge\t"
 keys: "\t"
 keys: "\x03"
-pending: interactive mode (M3)
 
 -- the history, up and down --
 tty: all
@@ -61,7 +55,6 @@ keys: "\x1b[B"
 keys: "\r"
 keys: "quit\r"
 file: .rediscli_history
-pending: interactive mode (M3)
 
 -- the history kept between runs --
 tty: all
@@ -71,7 +64,6 @@ keys: "\x1b[A"
 keys: "\r"
 keys: "quit\r"
 file: .rediscli_history
-pending: interactive mode (M3)
 
 -- the history elsewhere --
 tty: all
@@ -81,7 +73,6 @@ keys: "PING\r"
 keys: "quit\r"
 file: elsewhere
 file: .rediscli_history
-pending: interactive mode (M3)
 
 -- no history --
 tty: all
@@ -90,7 +81,6 @@ args: -p ${port}
 keys: "PING\r"
 keys: "quit\r"
 file: .rediscli_history
-pending: interactive mode (M3)
 
 -- line editing --
 tty: all
@@ -104,14 +94,12 @@ keys: "\x7f"
 keys: "\r"
 keys: "GET k\r"
 keys: "quit\r"
-pending: interactive mode (M3)
 
 -- a database in the prompt --
 tty: all
 args: -p ${port}
 keys: "SELECT 2\r"
 keys: "quit\r"
-pending: interactive mode (M3)
 
 -- a transaction in the prompt --
 tty: all
@@ -121,7 +109,6 @@ keys: "SET a 1\r"
 keys: "INCR a\r"
 keys: "EXEC\r"
 keys: "quit\r"
-pending: interactive mode (M3)
 
 -- help --
 tty: all
@@ -131,14 +118,12 @@ keys: "help\r"
 keys: "help GET\r"
 keys: "help @hyperloglog\r"
 keys: "quit\r"
-pending: interactive mode (M3)
 
 -- repeat a command --
 tty: all
 args: -p ${port}
 keys: "3 INCR n\r"
 keys: "quit\r"
-pending: interactive mode (M3)
 
 # Its width unknown, the line editor asks the terminal where the cursor is,
 # twice for each line, before moving it to column 999 and after. The query
@@ -151,4 +136,3 @@ keys: "\x1b[1;1R\x1b[1;80R"
 keys: "PING\r"
 keys: "\x1b[1;1R\x1b[1;80R"
 keys: "quit\r"
-pending: interactive mode (M3)

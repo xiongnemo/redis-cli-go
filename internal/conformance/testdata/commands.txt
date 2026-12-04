@@ -1,0 +1,141 @@
+# Command mode beyond a single reply: arguments from stdin, the commands
+# that never end, the ones shown raw on a terminal, and pushes.
+
+-- -x as the last argument --
+stdin: hello
+args: -p ${port} -x ECHO
+
+-- -x without a trailing newline --
+stdin: "hello"
+args: -p ${port} -x ECHO
+
+-- -X in place of a tag --
+stdin: hello
+args: -p ${port} -X tag ECHO tag
+
+-- -X with no tag to replace --
+stdin: hello
+args: -p ${port} -X tag ECHO other
+
+-- -x and no command reads commands --
+stdin: PING
+args: -p ${port} -x
+
+-- -x with nothing on stdin --
+args: -p ${port} -x ECHO
+
+-- monitor, until interrupted --
+args: -p ${port} MONITOR
+timeout: 1s
+
+-- monitor to a terminal, until interrupted --
+tty: stdout
+args: -p ${port} MONITOR
+timeout: 1s
+
+-- subscribe, until interrupted --
+args: -p ${port} SUBSCRIBE a b
+timeout: 1s
+
+-- subscribe to a terminal, until interrupted --
+tty: stdout
+args: -p ${port} SUBSCRIBE a b
+timeout: 1s
+
+-- subscribe in RESP3, until interrupted --
+args: -3 -p ${port} SUBSCRIBE a
+timeout: 1s
+
+-- psubscribe to a terminal, until interrupted --
+tty: stdout
+args: -p ${port} PSUBSCRIBE "a*"
+timeout: 1s
+
+-- unsubscribe without subscribing --
+args: -p ${port} UNSUBSCRIBE
+
+-- unsubscribe without subscribing, to a terminal --
+tty: stdout
+args: -p ${port} UNSUBSCRIBE a
+
+-- shutdown --
+args: -p ${port} SHUTDOWN NOSAVE
+
+-- quit --
+args: -p ${port} QUIT
+
+-- a hash table's stats, to a terminal --
+tty: stdout
+args: -p ${port} DEBUG HTSTATS 0
+
+-- memory doctor, to a terminal --
+tty: stdout
+args: -p ${port} MEMORY DOCTOR
+
+-- client info is raw on a terminal --
+tty: stdout
+args: -p ${port} --name me CLIENT INFO
+mask: id=\d+ addr=\S+ laddr=\S+ fd=\d+
+mask: (age|idle)=\d+
+mask: (qbuf|qbuf-free|argv-mem|tot-mem|rbs|rbp|tot-net-in|tot-net-out|tot-cmds|read-events|avg-pipeline-len-sum|avg-pipeline-len-cnt|io-thread)=\d+
+
+-- a push of client tracking, to a terminal --
+tty: stdout
+args: -3 -p ${port} CLIENT TRACKING on
+
+-- hello 3 changes the protocol --
+args: -p ${port} HELLO 3
+mask: id \d+
+
+-- hello 3 to a terminal --
+tty: stdout
+args: -p ${port} HELLO 3
+mask: "id"\r\n\d+\) \(integer\) \d+
+
+-- a big reply --
+setup: DEBUG POPULATE 2000 key 10
+args: -p ${port} KEYS *
+mask: (?s).*
+
+-- a big sorted reply --
+setup: DEBUG POPULATE 1000 key 100
+args: -p ${port} --csv SORT nolist BY nosort
+-- the number of a big reply --
+setup: DEBUG POPULATE 3000
+args: -p ${port} DBSIZE
+
+-- an array of 100 to a terminal --
+tty: stdout
+setup: EVAL "for i=1,100 do redis.call('RPUSH','l',i) end" 0
+args: -p ${port} LRANGE l 0 -1
+
+-- nested arrays of 10 to a terminal --
+tty: stdout
+args: -p ${port} EVAL "local t={} for i=1,10 do t[i]={i,{i,'x'}} end return t" 0
+
+-- a map in an array, RESP3, to a terminal --
+tty: stdout
+args: -3 -p ${port} EVAL "return {{map={a=1}}}" 0
+
+-- eval returning a status --
+args: -p ${port} EVAL "return {ok='fine'}" 0
+
+-- eval returning an error --
+args: -p ${port} EVAL "return {err='bad'}" 0
+
+-- eval returning an error, to a terminal --
+tty: stdout
+args: -p ${port} EVAL "return {err='bad'}" 0
+
+-- a unix socket, to a terminal --
+tty: stdout
+args: -s ${sock} SET k v
+
+-- select in the command --
+args: -p ${port} SELECT 3
+
+-- an empty command --
+args: -p ${port} ""
+
+-- spaces in the command name --
+args: -p ${port} "PING "

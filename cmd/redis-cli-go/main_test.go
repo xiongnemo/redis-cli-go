@@ -1,7 +1,8 @@
 package main
 
 import (
-	"bytes"
+	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
@@ -9,17 +10,65 @@ import (
 	"github.com/xiongnemo/redis-cli-go/internal/version"
 )
 
+// The test binary is the program when this is set, so a test can run it
+// under any argv[0].
+const asMain = "REDIS_CLI_GO_TEST_AS_MAIN"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(asMain) == "1" {
+		main()
+		return
+	}
+	os.Exit(m.Run())
+}
+
+// run runs the program as name with args, and returns its stdout.
+func run(t *testing.T, name string, args ...string) (string, string, int) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(self, args...)
+	cmd.Args[0] = name
+	cmd.Env = append(os.Environ(), asMain+"=1")
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err = cmd.Run()
+	code := 0
+	if ee, ok := err.(*exec.ExitError); ok {
+		code = ee.ExitCode()
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	return stdout.String(), stderr.String(), code
+}
+
 func TestVersion(t *testing.T) {
 	for _, name := range []string{"redis-cli-go", "redis-cli"} {
 		for _, flag := range []string{"-v", "--version"} {
-			var stdout, stderr bytes.Buffer
-			if code := run(name, []string{flag}, &stdout, &stderr); code != 0 {
-				t.Fatalf("%s %s: exit %d, stderr %q", name, flag, code, stderr.String())
+			stdout, stderr, code := run(t, name, flag)
+			if code != 0 {
+				t.Fatalf("%s %s: exit %d, stderr %q", name, flag, code, stderr)
 			}
-			if got := strings.TrimSuffix(stdout.String(), "\n"); got != version.Describe(name) {
+			if got := strings.TrimSuffix(stdout, "\n"); got != version.Describe(name) {
 				t.Errorf("%s %s: %q, want %q", name, flag, got, version.Describe(name))
 			}
 		}
+	}
+}
+
+func TestHelpNamesItself(t *testing.T) {
+	stdout, _, code := run(t, "redis-cli-go", "--help")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	first, rest, _ := strings.Cut(stdout, "\n")
+	if want := "redis-cli-go " + version.Current().String(); first != want {
+		t.Errorf("first line %q, want %q", first, want)
+	}
+	if !strings.Contains(rest, "Usage: redis-cli-go [OPTIONS]") || strings.Contains(rest, "redis-cli ") {
+		t.Errorf("help does not use the program's name:\n%s", rest)
 	}
 }
 
