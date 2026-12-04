@@ -49,7 +49,9 @@ args: -p ${port} help GETRANGE
 
 # Real older servers, which scripts/redis-ref.sh builds beside the
 # reference (on Linux): 7.2, whose COMMAND DOCS are older and which has no
-# atomic slot migration, and 6.2, which has no COMMAND DOCS at all.
+# atomic slot migration, and 6.2, which has no COMMAND DOCS at all. A fresh
+# 7.2 node lists the others in an order its random hash seed decides: those
+# cases sort what they print.
 
 -- 6.2: help --
 redis: 6.2
@@ -164,12 +166,14 @@ args: --cluster reshard 127.0.0.1:${port1} --cluster-from all --cluster-to 2dbf4
 
 -- 7.2: --cluster rebalance with weights --
 redis: 7.2
+sort: stdout
 nodes: 3
 cluster: 3 0
 args: --cluster rebalance 127.0.0.1:${port1} --cluster-weight f937c37e=3
 
 -- 7.2: --cluster fix of an open slot --
 redis: 7.2
+sort: stdout
 nodes: 3
 cluster: 3 0
 setup: @1 CLUSTER SETSLOT 7 MIGRATING 2dbf44a68b77b15bfa5bc3d66c97892a57402bbe
