@@ -1,0 +1,113 @@
+# Release builds, run by .github/workflows/release.yml with the version tag
+# (docs/versioning.md) checked out, and by CI's dry run as a snapshot. A new
+# target goes in the right build below; a new Windows one also goes in
+# scripts/winres.sh, and a new packaged Linux one in release.yml's smoke tests.
+version: 2
+project_name: redis-cli-go
+
+before:
+  hooks:
+    - go mod download
+    # redis-cli-go.exe's file properties: this version, and Prerelease unless
+    # the release workflow says it publishes a release (a snapshot never is one).
+    - bash scripts/winres.sh v{{ .Version }} {{ .Major }}.{{ .Minor }}.{{ .Patch }} {{ if ne (index .Env "REDIS_CLI_GO_PRERELEASE") "false" }}Prerelease{{ end }}
+
+builds:
+  # Every OS, and the Linux architectures that also get deb, rpm and apk
+  # packages: the ones Debian, Fedora or Alpine ship.
+  - id: redis-cli-go
+    main: ./cmd/redis-cli-go
+    binary: redis-cli-go
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    # scripts/version.sh --ldflags, set by the release workflow
+    ldflags: ["-s -w {{ index .Env \"REDIS_CLI_GO_LDFLAGS\" }}"]
+    targets:
+      - linux_amd64_v1
+      - linux_386_sse2
+      - linux_arm_7
+      - linux_arm64_v8.0
+      - linux_loong64
+      - linux_ppc64le_power8
+      - linux_riscv64_rva20u64
+      - linux_s390x
+      - darwin_amd64_v1
+      - darwin_arm64_v8.0
+      # With file properties: scripts/winres.sh lists these architectures.
+      - windows_amd64_v1
+      - windows_386_sse2
+      - windows_arm64_v8.0
+      - freebsd_amd64_v1
+      - freebsd_386_sse2
+      - freebsd_arm64_v8.0
+      - openbsd_amd64_v1
+      - openbsd_arm64_v8.0
+      - netbsd_amd64_v1
+      - netbsd_arm64_v8.0
+      - dragonfly_amd64_v1
+  # Linux architectures shipped as archives only: old ARM boards, routers
+  # (MIPS without an FPU) and big-endian POWER.
+  - id: redis-cli-go-archive-only
+    main: ./cmd/redis-cli-go
+    binary: redis-cli-go
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    # scripts/version.sh --ldflags, set by the release workflow
+    ldflags: ["-s -w {{ index .Env \"REDIS_CLI_GO_LDFLAGS\" }}"]
+    targets:
+      - linux_arm_6
+      - linux_mips_softfloat
+      - linux_mipsle_softfloat
+      - linux_mips64_hardfloat
+      - linux_mips64le_hardfloat
+      - linux_ppc64_power8
+
+archives:
+  - ids: [redis-cli-go, redis-cli-go-archive-only]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # e.g. redis-cli-go_0.0.5-main-0123456789ab_linux_armv7.tar.gz; the
+    # package repository finds the darwin and windows builds by these names.
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}{{ if eq .Mips "softfloat" }}_softfloat{{ end }}
+    files:
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+nfpms:
+  - package_name: redis-cli-go
+    ids: [redis-cli-go]
+    file_name_template: >-
+      {{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}
+    maintainer: Nemo Xiong <nemo@anzupop.com>
+    homepage: https://github.com/xiongnemo/redis-cli-go
+    description: redis-cli reimplemented in Go, behaving exactly like the real one.
+    section: database
+    formats: [deb, rpm, apk]
+    # For a prerelease the release workflow adds `prerelease: pre` here (it
+    # is not a template), packaging it as 0.0.5~pre (apk: 0.0.5_pre), below
+    # the release 0.0.5: apk-tools calls 0.0.5_main-<commit> invalid.
+    # The command is redis-cli-go, never /usr/bin/redis-cli: that file
+    # belongs to the distributions' redis-tools, redis and valkey packages.
+    bindir: /usr/bin
+
+# A keyless signature (Sigstore) for the checksums, which cover every
+# artifact; the README shows how to verify it.
+signs:
+  - cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--bundle=${signature}", "${artifact}", "--yes"]
+    artifacts: checksum
+
+# Created as a draft on the commit built; the workflow then publishes it as
+# a release or a prerelease (docs/versioning.md).
+release:
+  draft: true
+  target_commitish: "{{ .FullCommit }}"
+
+changelog:
+  sort: asc

@@ -1,0 +1,240 @@
+name: release
+
+# Versions follow docs/versioning.md:
+#
+#   - Every commit on main that passes CI is published as a prerelease,
+#     vX.Y.Z-main-<commit12>, where Z is the last vX.Y.Z tag's patch plus
+#     the commits since it. Its tag is created here. Nothing is published
+#     before the first vX.Y.Z tag exists.
+#   - Pushing an exact tag vX.Y.Z by hand publishes that version: a release
+#     when Z is 0 (a minor or major bump), else a prerelease too.
+#
+# A manual run builds the current commit as it would be published, and
+# publishes nothing.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # tags and releases
+  id-token: write # keyless signing with cosign
+
+# Prereleases one at a time, in order (a waiting one gives way to a newer
+# one); a tag's run never waits for them, nor gives way.
+concurrency:
+  group: release-${{ github.event_name == 'push' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # After CI: only commits it passed, and only pushes (not pull requests).
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # The commit CI tested, not whatever main is now. fetch-depth: 0
+      # because the version comes from the tags.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      # No caches here: what other runs cached cannot end up in a release.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Work out the version
+        id: meta
+        shell: bash
+        env:
+          REDIS_CLI_GO_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          version=$(scripts/version.sh)
+          ldflags=$(scripts/version.sh --ldflags)
+          publish=false
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # A tag run is the release of that tag, and only if the tag is
+            # what this commit computes; otherwise one build would carry two
+            # versions.
+            if [ "$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::tag $GITHUB_REF_NAME is not the version this commit computes, $version"
+              exit 1
+            fi
+            publish=true
+          elif [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            if ! git describe --tags --abbrev=0 --match='v[0-9]*' --exclude='*-*' >/dev/null 2>&1; then
+              echo "No vX.Y.Z tag yet, so no version line to count from: nothing to publish."
+            else
+              case "$version" in
+                *-dirty) echo "::error::the checkout is dirty"; exit 1 ;;
+                *-*) publish=true ;;
+                # Exactly a tag: that tag's own run publishes it.
+                *) echo "$version is a tag; its own run publishes it." ;;
+              esac
+            fi
+            if [ "$publish" = true ] && git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+              echo "$version is published already."
+              publish=false
+            fi
+          fi
+          # Patches are prereleases; X.Y.0 is a release.
+          base=${version%%-*}
+          prerelease=true
+          if [ "$version" = "$base" ] && [ "${base##*.}" = 0 ]; then
+            prerelease=false
+          fi
+          {
+            echo "version=$version"
+            echo "ldflags=$ldflags"
+            echo "publish=$publish"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+          echo "$version (publish $publish, prerelease $prerelease)"
+
+      - name: Tests
+        if: github.event_name != 'workflow_run' # CI ran them on this commit
+        run: go test ./...
+
+      # goreleaser builds the version of the tag at HEAD. A prerelease's tag
+      # is made here; a release's was pushed.
+      - name: Tag the commit
+        if: github.event_name != 'push'
+        run: git tag "${{ steps.meta.outputs.version }}"
+
+      # A copy outside the checkout, which goreleaser wants clean.
+      - name: Configure goreleaser
+        run: |
+          cp .goreleaser.yaml "$RUNNER_TEMP/goreleaser.yaml"
+          case "${{ steps.meta.outputs.version }}" in
+            *-*) sed -i 's/^    formats: \[deb, rpm, apk\]$/&\n    prerelease: pre/' "$RUNNER_TEMP/goreleaser.yaml"
+                 grep -q '^    prerelease: pre$' "$RUNNER_TEMP/goreleaser.yaml" ;;
+          esac
+
+      - uses: sigstore/cosign-installer@v4.1.3 # has no v4 tag
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: >-
+            release --clean --config ${{ runner.temp }}/goreleaser.yaml
+            ${{ steps.meta.outputs.publish != 'true' && '--skip=publish,sign' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ steps.meta.outputs.version }}
+          REDIS_CLI_GO_LDFLAGS: ${{ steps.meta.outputs.ldflags }}
+          # The Windows exe's file properties say whether it is a prerelease.
+          REDIS_CLI_GO_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+
+      - name: The binary says the version it was built as
+        run: |
+          got=$(dist/redis-cli-go_linux_amd64_v1/redis-cli-go --version | cut -d' ' -f2)
+          test "$got" = "${{ steps.meta.outputs.version }}" || { echo "built $got, want ${{ steps.meta.outputs.version }}"; exit 1; }
+
+      - uses: docker/setup-qemu-action@v4
+
+      # Each package installs with the distribution's own tool and its
+      # redis-cli-go says the version, on the architectures QEMU can run (no
+      # loong64 images to run it in). apk-tools 2 (Alpine 3.21) and 3 (3.24)
+      # parse versions differently, so both read the apk's. No package may
+      # bring a redis-cli of its own.
+      - name: Smoke-install the packages
+        env:
+          WANT: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          run() {
+            local platform=$1 image=$2 format=$3 label=$4
+            local pkg=(dist/redis-cli-go_*_linux_"${label}.${format}")
+            [ "${#pkg[@]}" = 1 ] && [ -f "${pkg[0]}" ] || { echo "want one ${label} ${format}, got: ${pkg[*]}"; exit 1; }
+            echo "== ${pkg[0]##*/} on ${image} (${platform})"
+            docker run --rm --platform "$platform" -e FORMAT="$format" -e WANT="$WANT" \
+              -v "$PWD/${pkg[0]}:/pkg.${format}:ro" "$image" sh -euc '
+                case "$FORMAT" in
+                  deb) apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /pkg.deb ;;
+                  rpm) dnf install -y -q /pkg.rpm ;;
+                  apk)
+                    apk add --no-cache --allow-untrusted /pkg.apk
+                    version=$(awk "/^P:redis-cli-go\$/ { found = 1 } found && /^V:/ { print substr(\$0, 3); exit }" /lib/apk/db/installed)
+                    invalid=$(apk version -c "$version")
+                    [ -z "$invalid" ] || { echo "apk calls $version invalid"; exit 1; }
+                    ;;
+                esac
+                if command -v redis-cli >/dev/null; then echo "a redis-cli came with the package"; exit 1; fi
+                got=$(redis-cli-go --version | cut -d" " -f2)
+                echo "redis-cli-go --version: $got"
+                [ "$got" = "$WANT" ]
+              '
+          }
+          run linux/amd64 debian:stable deb amd64
+          run linux/amd64 ubuntu:24.04 deb amd64
+          run linux/amd64 fedora:latest rpm amd64
+          run linux/amd64 rockylinux:9 rpm amd64
+          run linux/amd64 alpine:3.21 apk amd64
+          run linux/amd64 alpine:3.24 apk amd64
+          run linux/arm64 debian:stable deb arm64
+          run linux/arm64 alpine:3.24 apk arm64
+          run linux/arm/v7 debian:stable deb armv7
+          run linux/arm/v7 alpine:3.24 apk armv7
+          run linux/386 alpine:3.24 apk 386
+          run linux/riscv64 alpine:3.24 apk riscv64
+          run linux/ppc64le alpine:3.24 apk ppc64le
+          run linux/s390x alpine:3.24 apk s390x
+
+      # goreleaser left a draft on the commit; publishing it creates the tag
+      # of a prerelease.
+      - name: Publish
+        if: steps.meta.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.meta.outputs.prerelease }}" = true ]; then
+            gh release edit "$VERSION" --draft=false --prerelease --latest=false --title "redis-cli-go $VERSION"
+          else
+            gh release edit "$VERSION" --draft=false --prerelease=false --latest --title "redis-cli-go $VERSION"
+          fi
+
+      # Nemo's Packages (package.anzupop.com) fetches the release by tag and
+      # hashes the assets itself, so all this sends is which release to look
+      # at; it also passes the release on to the Scoop bucket. Without the
+      # token the release still ships, and the repository's sweep finds it.
+      - name: Tell the package repository
+        if: steps.meta.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGES_DISPATCH_TOKEN }}
+          PACKAGES_REPO: ${{ vars.PACKAGES_REPO || 'xiongnemo/packages' }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          CHANNEL: ${{ steps.meta.outputs.prerelease == 'true' && 'nightly' || 'stable' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "PACKAGES_DISPATCH_TOKEN is not set; ${PACKAGES_REPO} will pick this up on its own schedule."
+            exit 0
+          fi
+          gh api "repos/${PACKAGES_REPO}/dispatches" \
+            -f event_type=release-published \
+            -f "client_payload[repository]=${GITHUB_REPOSITORY}" \
+            -f "client_payload[tag]=${VERSION}" \
+            -f "client_payload[channel]=${CHANNEL}" \
+            -f "client_payload[sha]=$(git rev-parse HEAD)" \
+            || echo "::warning title=Package repository not notified::dispatch to ${PACKAGES_REPO} failed; its scheduled sweep is the backstop."
+
+      - uses: actions/upload-artifact@v7
+        if: steps.meta.outputs.publish != 'true'
+        with:
+          name: redis-cli-go-${{ steps.meta.outputs.version }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.apk
+          retention-days: 7

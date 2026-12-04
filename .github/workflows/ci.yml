@@ -1,0 +1,127 @@
+name: ci
+
+# release.yml runs after this workflow and publishes only commits it passed.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  # Superseded runs on branches are cancelled; every commit on main gets a result.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          files=$(gofmt -l .)
+          test -z "$files" || { echo "Run gofmt -w on:"; echo "$files"; exit 1; }
+      - name: go.mod and go.sum are tidy
+        run: go mod tidy -diff
+      - name: go vet, for every OS released
+        run: |
+          for os in linux darwin windows freebsd openbsd netbsd dragonfly; do
+            echo "GOOS=$os"
+            GOOS=$os go vet ./...
+          done
+
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: go test
+        shell: bash
+        # -race needs cgo; Linux and macOS cover it, Windows runs the plain tests.
+        run: go test ${{ runner.os != 'Windows' && '-race' || '' }} ./...
+
+  # scripts/version.sh and scripts/version.ps1 are one rule written twice, so
+  # they must agree: as CI runs them, and as a developer's checkout does.
+  version-scripts:
+    name: version scripts agree (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version comes from the tags
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          compare() {
+            local sh ps
+            sh=$(bash scripts/version.sh "$1")
+            ps=$(pwsh -NoProfile -File scripts/version.ps1 $2 | tr -d '\r')
+            echo "version.sh $1: $sh"
+            echo "version.ps1 $2: $ps"
+            [ "$sh" = "$ps" ]
+          }
+          compare --ldflags -Ldflags
+          compare "" ""
+          # Outside Actions: the branch comes from git, here a named one.
+          git switch -q -c ci/version-check
+          env -u GITHUB_REF_NAME -u GITHUB_HEAD_REF -u GITHUB_REF_TYPE bash -c '
+            sh=$(bash scripts/version.sh)
+            ps=$(pwsh -NoProfile -File scripts/version.ps1 | tr -d "\r")
+            echo "local: $sh / $ps"
+            [ "$sh" = "$ps" ] && case "$sh" in *-ci-version-check-*) ;; *) exit 1 ;; esac
+          '
+
+  # What the release workflow builds, without signing or publishing: every
+  # target and package. The archives are kept for trying a commit out.
+  release:
+    name: release dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          install-only: true
+      - run: goreleaser check
+      - run: goreleaser release --snapshot --clean --skip=sign
+      - uses: actions/upload-artifact@v7
+        with:
+          name: redis-cli-go-snapshot
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.apk
+          retention-days: 7

@@ -1,0 +1,3 @@
+# Check out LF everywhere, also on Windows: goldens, gofmt and the shell
+# scripts depend on it.
+* text=auto eol=lf

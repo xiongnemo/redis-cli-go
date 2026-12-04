@@ -1,0 +1,8 @@
+/redis-cli-go
+/redis-cli-go.exe
+/dist/
+# Windows file properties, made by scripts/winres.sh for each release build
+/cmd/redis-cli-go/winres.json
+/cmd/redis-cli-go/rsrc_windows_*.syso
+*.test
+*.out
