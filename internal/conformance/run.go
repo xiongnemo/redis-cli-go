@@ -169,10 +169,11 @@ func (h *harness) startServers(c *Case, p place) (stop func(), err error) {
 			}
 			nodes = append(nodes, standalone) // stopped with them
 		}
-		stop = func() { stopAll(nodes) }
+		stopNodes := func() { stopAll(nodes) }
+		stop = stopNodes
 		defer func() {
-			if err != nil {
-				stop()
+			if err != nil { // stop is nil by then: return set it
+				stopNodes()
 			}
 		}()
 		if c.Masters > 0 {

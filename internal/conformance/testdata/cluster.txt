@@ -310,6 +310,7 @@ file: nodes.json
 # --cluster import moves (or copies) a server's keys into a cluster: the
 # source is a server not in cluster mode, beside the nodes.
 -- --cluster import --
+sort: stdout
 nodes: 3
 cluster: 3 0
 standalone: yes
@@ -326,6 +327,7 @@ setup: SET b old
 args: --cluster import 127.0.0.1:${port1} --cluster-from 127.0.0.1:${sport} --cluster-copy --cluster-replace
 
 -- --cluster import, copying a key the cluster has --
+sort: stdout
 nodes: 3
 cluster: 3 0
 standalone: yes
@@ -334,6 +336,7 @@ setup: SET b old
 args: --cluster import 127.0.0.1:${port1} --cluster-from 127.0.0.1:${sport} --cluster-copy
 
 -- --cluster import of an empty server --
+sort: stdout
 nodes: 3
 cluster: 3 0
 standalone: yes
@@ -352,6 +355,7 @@ cluster: 3 0
 args: --cluster import 127.0.0.1:${port1} --cluster-from 127.0.0.1:1
 
 -- --cluster import with a password the source does not want --
+sort: stdout
 nodes: 3
 cluster: 3 0
 standalone: yes
@@ -359,6 +363,7 @@ setup: @s SET b 1
 args: --cluster import 127.0.0.1:${port1} --cluster-from 127.0.0.1:${sport} --cluster-from-pass x
 
 -- --cluster import with a user and a password --
+sort: stdout
 nodes: 3
 cluster: 3 0
 standalone: yes
@@ -388,6 +393,7 @@ cluster: 3 0
 args: --cluster rebalance 127.0.0.1:${port1} --cluster-use-empty-masters --cluster-simulate
 
 -- --cluster fix with unreachable masters --
+sort: stdout
 nodes: 3
 cluster: 3 0
 setup: @1 CLUSTER DELSLOTS 7
